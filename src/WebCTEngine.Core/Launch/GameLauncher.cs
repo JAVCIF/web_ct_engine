@@ -320,7 +320,7 @@ public static class RenPyBridge
         string game = Path.Combine(gameRoot, "game");
         if (!Directory.Exists(game)) throw new DirectoryNotFoundException(game);
         WriteIfChanged(Path.Combine(game, PyName), Res(PyName));
-        WriteIfChanged(Path.Combine(game, RpyName), Res(RpyName).Replace("__WCT_PORT__", port.ToString()));
+        WriteIfChanged(Path.Combine(game, RpyName), Res(RpyName).Replace("__WCT_PORT__", port.ToString()).Replace("__WCT_KEY__", BridgeKey.Value));
     }
 
     private static void WriteIfChanged(string path, string text)

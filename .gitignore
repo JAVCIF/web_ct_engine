@@ -4,3 +4,5 @@ obj/
 *.user
 publish/
 publish-portable/
+__pycache__/
+*.pyc

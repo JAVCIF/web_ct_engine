@@ -27,7 +27,7 @@ except NameError:
 
 import renpy
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 MAX_DEPTH = 6
 MAX_LEAVES = 1500000
 EPS = 1e-6
@@ -40,7 +40,7 @@ narrator adv nvl centered extend name_only predict_menu""".split())
 _requests = queue.Queue()
 S = {
     "locks": {}, "scan": None, "log": [], "seq": 0, "watch": False, "snaps": {},
-    "lang": "es", "poll": None, "extra": {}, "tick": 0, "port": 0,
+    "lang": "es", "poll": None, "extra": {}, "tick": 0, "port": 0, "key": None,
 }
 
 
@@ -590,6 +590,19 @@ def statement_callback(*_args):
 
 # ---------------------------------------------------------------- red (hilos aparte)
 
+def authorized(req):
+    key = S["key"]
+    if not key:
+        return True
+    got = req.get("k")
+    if not isinstance(got, STRING_TYPES) or len(got) != len(key):
+        return False
+    diff = 0
+    for a, b in zip(got, key):
+        diff |= ord(a) ^ ord(b)
+    return diff == 0
+
+
 def handle_client(conn):
     try:
         conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)   # respuestas cortas: sin retrasos de Nagle
@@ -606,6 +619,8 @@ def handle_client(conn):
             except Exception:
                 continue
             rid = req.get("id")
+            if not authorized(req):
+                continue   # sin la clave de Web CT: no se responde nada
             if req.get("m") == "hello":
                 resp = {"id": rid, "ok": True, "r": {"engine": "renpy", "version": VERSION, "title": title(),
                                                      "dir": renpy.config.basedir}}
@@ -639,10 +654,11 @@ def serve(port):
         t.start()
 
 
-def start(port):
+def start(port, key=None):
     if S["port"]:
         return
     S["port"] = port
+    S["key"] = key
     cfg = renpy.config
     if hasattr(cfg, "periodic_callbacks"):
         cfg.periodic_callbacks.append(tick)

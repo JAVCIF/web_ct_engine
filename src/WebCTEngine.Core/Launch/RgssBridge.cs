@@ -91,6 +91,7 @@ public static class RgssBridge
 
         string code = Resource()
             .Replace("__WCT_PORT__", port.ToString())
+            .Replace("__WCT_KEY__", BridgeKey.Value)
             .Replace("__WCT_SCRIPTS__", RubyEsc(orig))
             .Replace("__WCT_TITLE__", RubyEsc(Title(exePath) ?? new DirectoryInfo(root).Name))
             .Replace("__WCT_DIR__", RubyEsc(root));

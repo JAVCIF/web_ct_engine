@@ -1,0 +1,50 @@
+# Al subir una etiqueta vX.Y.Z: compila en Windows y publica el release con los dos .zip.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Etiqueta existente (ej. v1.4.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publicar
+        shell: pwsh
+        run: |
+          dotnet publish src/WebCTEngine.App -c Release -o publish
+          dotnet publish src/WebCTEngine.App -c Release -o publish-portable -p:SelfContained=true -p:EnableCompressionInSingleFile=true
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path publish/WebCTEngine.exe, README.md -DestinationPath "dist/WebCTEngine_$env:TAG.zip"
+          Compress-Archive -Path publish-portable/WebCTEngine.exe, README.md -DestinationPath "dist/WebCTEngine_$($env:TAG)_portable.zip"
+
+      - name: Crear release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = ".github/release-notes/$env:TAG.md"
+          $files = (Get-ChildItem dist/*.zip).FullName
+          if (Test-Path $notes) {
+            gh release create $env:TAG @files --title "Web CT Engine $env:TAG" --notes-file $notes
+          } else {
+            gh release create $env:TAG @files --title "Web CT Engine $env:TAG" --generate-notes
+          }

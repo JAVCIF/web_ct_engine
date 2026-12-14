@@ -75,7 +75,13 @@ All three agents expose the same API (scan, read/write, freeze, vars, monitor, s
 - **Ren'Py**: copies `webct_bridge.py` and `zz_webct_bridge.rpy` into `game/`; restoring deletes them along with their `.rpyc/.pyc`.
 - **HTML / Twine**: nothing; it opens in Edge/Chrome with a separate profile (`%APPDATA%\WebCTEngine\browser`).
 
-Everything listens on `127.0.0.1` only. Paths sent to the agents are validated, and shared `.wcte` tables are sanitized on load.
+### Security
+
+- **Nothing leaves your PC.** Every channel listens on `127.0.0.1` only, and Web CT has no telemetry, update checks or online calls.
+- **The Ren'Py and RGSS bridges require a key.** A random per-user key is created once in `%APPDATA%\WebCTEngine\bridge.key`, written into the bridge when the game is prepared, and sent with every request. Without it the bridge doesn't answer at all, so other programs on your PC can't drive the game through it.
+- The NW.js/Chromium debug port can't take a password (that's how Chromium works): it's local-only, but use **"Restore original"** when you're done with a game so it stops opening the port.
+- Paths sent to the agents are validated, and shared `.wcte` tables are sanitized on load and start disabled.
+- **Scripts are real code** running inside the game with the game's permissions (file access included). Read scripts from tables you didn't write before enabling them — same rule as Cheat Engine `.CT` tables. Web CT warns you when a table contains scripts.
 
 ### Download
 
@@ -177,6 +183,14 @@ Web CT no se cuelga del proceso ni lee memoria: abre un canal local (`127.0.0.1`
 - **RPG Maker XP/VX/VX Ace**: agrega `WebCT_Scripts.dat` y cambia solo la línea `Scripts=` de `Game.ini` (respaldo `Game.ini.wct.bak`). No toca `Data/` ni el archivo cifrado.
 - **Ren'Py**: copia `webct_bridge.py` y `zz_webct_bridge.rpy` a `game/`.
 - **HTML / Twine**: nada; se abre en Edge/Chrome con un perfil aparte.
+
+### Seguridad
+
+- **Nada sale de tu PC:** todo escucha solo en `127.0.0.1` y Web CT no tiene telemetría ni se conecta a ningún servidor.
+- **Los puentes de Ren'Py y RGSS piden clave:** una clave aleatoria por usuario (`%APPDATA%\WebCTEngine\bridge.key`) se escribe en el puente al preparar el juego y va en cada petición. Sin ella el puente no contesta, así que otros programas de tu PC no pueden manejar el juego por ahí.
+- El puerto de NW.js/Chromium no admite clave (así es Chromium): es solo local, pero usa **«Restaurar original»** al terminar con un juego para que deje de abrirlo.
+- Las rutas se validan y las tablas `.wcte` ajenas se revisan al abrirlas y arrancan desactivadas.
+- **Los scripts son código de verdad** con los permisos del juego (incluido acceso a archivos): lee los scripts de tablas ajenas antes de activarlos, igual que con las tablas `.CT` de Cheat Engine. Web CT avisa cuando una tabla trae scripts.
 
 ### Descarga y uso
 

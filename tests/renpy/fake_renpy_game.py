@@ -22,7 +22,7 @@ renpy.exports = types.SimpleNamespace(get_filename_line=lambda: ("script.rpy", l
 sys.modules["renpy"] = renpy
 sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__file__), "..", "..", "src", "WebCTEngine.Core", "Agent"))
 import webct_bridge
-webct_bridge.start(int(sys.argv[1]))
+webct_bridge.start(int(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else None)
 t = 0
 while True:                      # "hilo principal" de Ren'Py
     time.sleep(0.05); t += 1

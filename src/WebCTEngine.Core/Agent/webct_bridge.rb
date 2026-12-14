@@ -13,6 +13,7 @@ unless $__wct
   }
 end
 $__wct['port'] = __WCT_PORT__
+$__wct['key'] = '__WCT_KEY__'
 $__wct['orig'] = '__WCT_SCRIPTS__'
 $__wct['title'] = '__WCT_TITLE__'
 $__wct['dir'] = '__WCT_DIR__'
@@ -946,13 +947,28 @@ module WebCT
                watchPaths logSince clearLog snapshot diff eval setLang rmParty rmSetGold rmSetItem
                rmSetActor) unless const_defined?(:METHODS)
 
+  # Solo responde a quien trae la clave de Web CT (comparacion en tiempo constante)
+  def self.authorized?(req)
+    key = S['key'].to_s
+    got = req['k'].to_s
+    return false if key.empty? || got.size != key.size
+    diff = 0
+    i = 0
+    while i < key.size
+      diff |= key[i, 1].unpack('C')[0] ^ got[i, 1].unpack('C')[0]
+      i += 1
+    end
+    diff == 0
+  end
+
   def self.handle(line)
     req = parse_json(line)
     return nil unless req.is_a?(Hash)
+    return nil unless authorized?(req)
     id = req['id']
     m = req['m'].to_s
     if m == 'hello'
-      return { 'id' => id, 'ok' => true, 'r' => { 'engine' => 'rgss', 'version' => '1.0.0', 'title' => title,
+      return { 'id' => id, 'ok' => true, 'r' => { 'engine' => 'rgss', 'version' => '1.1.0', 'title' => title,
                                                    'dir' => t(S['dir']), 'rgss' => rgss } }
     end
     return { 'id' => id, 'ok' => false, 'e' => 'unknown method ' + m } unless METHODS.include?(m)

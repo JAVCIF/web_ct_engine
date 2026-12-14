@@ -32,6 +32,17 @@ _ = Task.Run(async () => { var e = await game.StandardError.ReadToEndAsync(); if
 string? probe = null;
 for (int i = 0; i < 40 && probe is null; i++) { await Task.Delay(250); probe = await GameLauncher.ProbeAnyAsync(port); }
 Check(probe == "bridge", "el puente responde: " + probe);
+// Sin la clave, el puente no contesta nada
+using (var raw = new System.Net.Sockets.TcpClient())
+{
+    await raw.ConnectAsync("127.0.0.1", port);
+    var st = raw.GetStream();
+    await st.WriteAsync(Encoding.ASCII.GetBytes("{\"id\":1,\"m\":\"hello\",\"a\":[]}\n{\"id\":2,\"k\":\"" + new string('0', 64) + "\",\"m\":\"eval\",\"a\":[\"1+1\"]}\n"));
+    var buf = new byte[256];
+    var readTask = st.ReadAsync(buf).AsTask();
+    bool answered = await Task.WhenAny(readTask, Task.Delay(1500)) == readTask && readTask.Result > 0;
+    Check(!answered, "sin clave (o con clave falsa) el puente no responde");
+}
 var open = await GameLauncher.ScanOpenGamesAsync(port, 1);
 Check(open.Count == 1 && open[0].Browser == "RPG Maker (RGSS)", "aparece en juegos abiertos: " + string.Join(",", open.Select(o => o.Browser + " " + o.Title)));
 var id = await GameSession.IdentifyAsync(port);

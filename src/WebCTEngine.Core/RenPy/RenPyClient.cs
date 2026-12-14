@@ -8,7 +8,8 @@ namespace WebCTEngine.Core.RenPy;
 
 /// <summary>
 /// Cliente del puente de Ren'Py (webct_bridge.py): JSON por líneas sobre TCP local.
-/// Petición: {"id":1,"m":"metodo","a":[...],"timeout":30} · Respuesta: {"id":1,"ok":true,"r":...}
+/// Petición: {"id":1,"k":"clave","m":"metodo","a":[...],"timeout":30} · Respuesta: {"id":1,"ok":true,"r":...}
+/// Sin la clave correcta (BridgeKey) el puente no responde nada.
 /// </summary>
 public sealed class RenPyClient : IAsyncDisposable
 {
@@ -54,7 +55,7 @@ public sealed class RenPyClient : IAsyncDisposable
         _pending[id] = tcs;
 
         int secs = Math.Max(1, (int)timeout.TotalSeconds);
-        string line = $"{{\"id\":{id},\"m\":{JsonSerializer.Serialize(method)},\"a\":{argsJson},\"timeout\":{secs}}}\n";
+        string line = $"{{\"id\":{id},\"k\":\"{Launch.BridgeKey.Value}\",\"m\":{JsonSerializer.Serialize(method)},\"a\":{argsJson},\"timeout\":{secs}}}\n";
         var bytes = Encoding.UTF8.GetBytes(line);
         await _sendLock.WaitAsync(ct).ConfigureAwait(false);
         try { await _stream.WriteAsync(bytes, ct).ConfigureAwait(false); }
