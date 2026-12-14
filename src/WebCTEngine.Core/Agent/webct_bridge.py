@@ -6,6 +6,7 @@
 from __future__ import print_function
 
 import json
+import re
 import socket
 import sys
 import threading
@@ -307,24 +308,37 @@ def m_results(offset, count):
 
 # ---------------------------------------------------------------- lectura / escritura / congelado
 
+BAD = object()   # el texto no se puede convertir al tipo actual: la escritura falla
+NUM_RX = re.compile(r"^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?$")
+
+
+def parse_num(text, want_int):
+    t = text.strip()
+    if not NUM_RX.match(t):
+        return BAD
+    t = t.replace(",", ".")   # la coma decimal vale igual que en el escáner
+    if want_int and re.match(r"^[-+]?\d+$", t):
+        return int(t)
+    try:
+        return float(t)
+    except ValueError:
+        return BAD
+
+
 def coerce(path, value):
     cur = read_leaf(path)
     if isinstance(value, STRING_TYPES):
         if isinstance(cur, bool):
-            return value.strip().lower() in ("true", "1", "on", "si", u"sí", "yes")
+            b = value.strip().lower()
+            if b in ("true", "1", "on", "si", u"s\u00ed", "yes"):
+                return True
+            if b in ("false", "0", "off", "no"):
+                return False
+            return BAD
         if isinstance(cur, INT_TYPES):
-            try:
-                return int(value)
-            except ValueError:
-                try:
-                    return float(value)
-                except ValueError:
-                    return cur
+            return parse_num(value, True)
         if isinstance(cur, float):
-            try:
-                return float(value.replace(",", "."))
-            except ValueError:
-                return cur
+            return parse_num(value, False)
     return value
 
 
@@ -352,25 +366,27 @@ def m_read(paths):
 
 def m_write(path, value):
     value = coerce(path, value)
+    if value is BAD:
+        return False
+    try:
+        assign(path, value)
+    except Exception:
+        return False
     lk = S["locks"].get(pkey(path))
     if lk is not None:
         lk["value"] = value
-    try:
-        assign(path, value)
-        return True
-    except Exception:
-        return False
+    return True
 
 
 def m_lock(path, value=None):
     v = read_leaf(path) if value is None else coerce(path, value)
-    if v is None:
+    if v is None or v is BAD:
         return False
-    S["locks"][pkey(path)] = {"path": path, "value": v}
     try:
-        assign(path, v)
+        assign(path, v)   # primero se aplica; solo si funciona queda congelado
     except Exception:
         return False
+    S["locks"][pkey(path)] = {"path": path, "value": v}
     return True
 
 

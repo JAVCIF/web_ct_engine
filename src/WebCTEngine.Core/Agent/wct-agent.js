@@ -3,7 +3,7 @@
 // Todas las funciones públicas devuelven valores serializables a JSON.
 (function () {
 "use strict";
-var VERSION = "1.2.0";
+var VERSION = "1.2.1";
 var W = window;
 if (W.__wct && W.__wct.version === VERSION) { return; }
 // Versión anterior inyectada: soltar sus congelados y detener sus temporizadores
@@ -392,15 +392,31 @@ A.readRaw = function (path) {
 	return { exists: v !== undefined, value: v === undefined ? null : v };
 };
 
+// Texto del usuario → valor del tipo actual. BAD = no se puede convertir (la escritura falla).
+var BAD = {};
+var NUM_RX = /^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?$/;
+function parseNum(s) {
+	var t = String(s).trim();
+	if (!NUM_RX.test(t)) { return BAD; }
+	var n = Number(t.replace(",", "."));   // la coma decimal vale igual que en el escáner
+	return isNum(n) ? n : BAD;
+}
 function coerce(path, value) {
 	var cur = readLeaf(path);
-	if (typeof cur === "number" && typeof value === "string") { var n = Number(value); return isNum(n) ? n : cur; }
-	if (typeof cur === "boolean" && typeof value === "string") { return /^(true|1|on|sí|si|yes)$/i.test(value); }
+	if (typeof value !== "string") { return value; }
+	if (typeof cur === "number") { return parseNum(value); }
+	if (typeof cur === "boolean") {
+		var b = value.trim().toLowerCase();
+		if (/^(true|1|on|sí|si|yes)$/.test(b)) { return true; }
+		if (/^(false|0|off|no)$/.test(b)) { return false; }
+		return BAD;
+	}
 	return value;
 }
 
 A.write = function (path, value) {
 	value = coerce(path, value);
+	if (value === BAD) { return false; }
 	var lk = locks[pkey(path)];
 	if (lk) { lk.value = value; }
 	bypass = true;
@@ -463,11 +479,18 @@ function uninstall(L) {
 A.lock = function (path, value) {
 	var k = pkey(path);
 	var v = value === undefined || value === null ? readLeaf(path) : coerce(path, value);
-	if (v === undefined) { return false; }
-	var L = locks[k] || { path: path };
+	if (v === undefined || v === BAD) { return false; }
+	var prev = locks[k];
+	var L = prev || { path: path };
+	var oldValue = L.value;
 	L.value = v;
-	locks[k] = L;
 	var ok = install(L);
+	// Si no se pudo congelar, no queda ninguna orden pendiente que se aplique más tarde
+	if (!ok) {
+		if (prev) { L.value = oldValue; } else { delete locks[k]; }
+		return false;
+	}
+	locks[k] = L;
 	if (isRM() && W.$gameMap && W.$gameMap.requestRefresh) { W.$gameMap.requestRefresh(); }
 	return ok;
 };

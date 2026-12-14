@@ -65,6 +65,29 @@ public readonly record struct GamePath(string Json)
 public enum ScanType { Number, Text, Bool }
 public enum ScanScope { Game, All }
 
+/// <summary>Valor del buscador vacío o inválido (Field = 1 o 2).</summary>
+public sealed class ScanValueException(int field) : Exception("bad-scan-value")
+{
+    public int Field { get; } = field;
+}
+
+/// <summary>Números escritos por el usuario: acepta coma o punto decimal (12,5 = 12.5).
+/// Es la misma regla que aplican los agentes al editar.</summary>
+public static class NumberText
+{
+    private static readonly System.Text.RegularExpressions.Regex Rx =
+        new(@"^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?$");
+
+    public static bool TryParse(string? s, out double value)
+    {
+        value = 0;
+        var t = (s ?? "").Trim();
+        if (!Rx.IsMatch(t)) return false;
+        return double.TryParse(t.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                               System.Globalization.CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+    }
+}
+
 public enum ScanMode
 {
     Unknown, Exact, NotEqual, Contains, Greater, Less, Between,
@@ -409,13 +432,22 @@ public sealed class GameSession : IAsyncDisposable
         await CallAsync<string>("setLang", lang).ConfigureAwait(false);
     }
 
-    private static object ParseValue(ScanType t, string s) => t switch
+    /// <summary>Convierte el texto del buscador. Un valor vacío o inválido se rechaza (no se busca 0 sin avisar).
+    /// La coma decimal se acepta igual que al editar (los agentes usan la misma regla).</summary>
+    private static object ParseValue(ScanType t, string s, int field) => t switch
     {
-        ScanType.Number => double.TryParse(s.Replace(',', '.'), System.Globalization.NumberStyles.Float,
-                               System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0d,
-        ScanType.Bool => s.Trim().ToLowerInvariant() is "true" or "1" or "on" or "sí" or "si" or "yes",
+        ScanType.Number => NumberText.TryParse(s, out var d) ? d : throw new ScanValueException(field),
+        ScanType.Bool => s.Trim().ToLowerInvariant() switch
+        {
+            "true" or "1" or "on" or "sí" or "si" or "yes" => true,
+            "false" or "0" or "off" or "no" => false,
+            _ => throw new ScanValueException(field)
+        },
         _ => s
     };
+
+    private static bool NeedsValue(ScanMode m) => m is ScanMode.Exact or ScanMode.NotEqual or ScanMode.Contains or
+        ScanMode.Greater or ScanMode.Less or ScanMode.Between or ScanMode.IncreasedBy or ScanMode.DecreasedBy;
 
     private static string ModeName(ScanMode m) => m switch
     {
@@ -431,8 +463,8 @@ public sealed class GameSession : IAsyncDisposable
         ["type"] = a.Type switch { ScanType.Text => "string", ScanType.Bool => "bool", _ => "number" },
         ["mode"] = ModeName(a.Mode),
         ["scope"] = a.Scope == ScanScope.All ? "all" : "game",
-        ["value"] = ParseValue(a.Type, a.Value),
-        ["value2"] = ParseValue(a.Type, a.Value2),
+        ["value"] = NeedsValue(a.Mode) ? ParseValue(a.Type, a.Value, 1) : null,
+        ["value2"] = a.Mode == ScanMode.Between ? ParseValue(a.Type, a.Value2, 2) : null,
         ["rounded"] = a.Rounded,
         ["caseSensitive"] = a.CaseSensitive
     };

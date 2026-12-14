@@ -693,6 +693,7 @@ public partial class MainWindow : Window
                               (sum.Truncated ? "  " + Loc.T("S.Scan.Truncated") : "") +
                               (sum.Count > MaxResultRows ? "  " + Loc.F("S.Scan.Showing", MaxResultRows) : "");
         }
+        catch (ScanValueException sv) { ScanStatus.Text = Loc.F("S.Scan.BadValue", sv.Field); }
         catch (Exception ex) { ScanStatus.Text = ex.Message; }
         finally
         {
@@ -847,7 +848,7 @@ public partial class MainWindow : Window
         try
         {
             bool ok = await _s!.WriteAsync(r.Path, r.Value);
-            if (r is CheatRow c && c.Frozen) { c.Entry.FrozenValue = r.Value; SaveTable(); }
+            if (ok && r is CheatRow c && c.Frozen) { c.Entry.FrozenValue = r.Value; SaveTable(); }
             Status(ok ? Loc.T("S.Msg.Written") : Loc.T("S.Msg.WriteFail"));
         }
         catch (Exception ex) { Status(ex.Message); }
@@ -1119,10 +1120,20 @@ public partial class MainWindow : Window
             MessageBox.Show(this, Loc.F("S.Msg.ConfirmRemoveGroup", all.Count), "Web CT Engine",
                             MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
-        foreach (var entry in all)
+        await DeactivateEntriesAsync(all);
+        foreach (var entry in all) Table.Remove(entry);
+        RebuildCheatRows();
+        SaveTable();
+    }
+
+    /// <summary>Antes de quitar filas: descongela sus valores y ejecuta [DISABLE] de sus scripts activos,
+    /// para que no quede ningún truco funcionando sin fila en la tabla.</summary>
+    private async Task DeactivateEntriesAsync(IEnumerable<CheatEntry> entries)
+    {
+        foreach (var entry in entries)
         {
             var row = _cheats.FirstOrDefault(x => x.Entry == entry);
-            if (row is null || !row.Frozen || _s is null) continue;
+            if (row is null || !row.Frozen || _s is not { IsConnected: true }) continue;
             try
             {
                 if (row.IsValue) await _s.UnfreezeAsync(row.Path);
@@ -1130,9 +1141,6 @@ public partial class MainWindow : Window
             }
             catch { }
         }
-        foreach (var entry in all) Table.Remove(entry);
-        RebuildCheatRows();
-        SaveTable();
     }
 
     private async void BtnUnfreezeAll_Click(object sender, RoutedEventArgs e)
@@ -1306,7 +1314,12 @@ public partial class MainWindow : Window
                 var ans = MessageBox.Show(this, Loc.F("S.Msg.ReplaceTable", g.Name, g.Table.Count), "Web CT Engine",
                                           MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
                 if (ans == MessageBoxResult.Cancel) return;
-                if (ans == MessageBoxResult.Yes) g.Table.Clear();
+                if (ans == MessageBoxResult.Yes)
+                {
+                    // Reemplazar: si es el juego conectado, primero se apagan los trucos que estén activos
+                    if (_s is { IsConnected: true } && _game == g) await DeactivateEntriesAsync(g.Table.ToList());
+                    g.Table.Clear();
+                }
             }
             foreach (var c in f.Entries)
                 if (!(c.IsValue && g.Table.Any(x => x.IsValue && x.PathJson == c.PathJson))) g.Table.Add(c);
@@ -1360,6 +1373,17 @@ public partial class MainWindow : Window
             UpdateConnUi();
             Status(Loc.F("S.Msg.TableOpenedTemp", Path.GetFileName(path), f.Entries.Count));
         }
+    }
+
+    /// <summary>Otra instancia (p. ej. doble clic en un .wcte) le pasa el archivo a esta y se cierra:
+    /// así nunca hay dos ventanas guardando config.json a la vez.</summary>
+    public async Task HandleExternalOpenAsync(string? path)
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        Topmost = true; Topmost = false;   // traerla al frente
+        if (!string.IsNullOrEmpty(path) && path.EndsWith(TableFile.Extension, StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+            await OpenTableFileAsync(path);
     }
 
     // ---------------------------------------------------------------- asociación .wcte

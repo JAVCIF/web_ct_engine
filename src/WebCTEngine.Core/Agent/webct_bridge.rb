@@ -551,19 +551,23 @@ module WebCT
 
   # -------------------------------------------------------------- leer / escribir / congelar
 
+  # Texto del usuario -> valor del tipo actual. :__wct_bad = no se puede convertir (falla la escritura).
+  NUM_RX = /\A[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?\z/ unless const_defined?(:NUM_RX)
+
   def self.coerce(path, value)
     cur = read_leaf(path)
     if value.is_a?(String)
       s = value.strip
       if cur == true || cur == false
-        return %w(true 1 on si yes).include?(s.downcase) || s.downcase == t('s\u00ed')
-      elsif cur.is_a?(Integer)
-        return s.to_i if s =~ /\A[-+]?\d+\z/
-        return s.tr(',', '.').to_f.round if s =~ /\A[-+]?\d+([.,]\d+)?\z/
-        return cur
-      elsif cur.is_a?(Float)
-        return s.tr(',', '.').to_f if s =~ /\A[-+]?\d+([.,]\d+)?([eE][-+]?\d+)?\z/
-        return cur
+        d = s.downcase
+        return true if %w(true 1 on si yes).include?(d) || d == t('s\u00ed')
+        return false if %w(false 0 off no).include?(d)
+        return :__wct_bad
+      elsif cur.is_a?(Integer) || cur.is_a?(Float)
+        return :__wct_bad unless s =~ NUM_RX
+        f = s.tr(',', '.').to_f
+        # RGSS usa enteros (HP, oro...): 12,5 se redondea si el valor actual es entero
+        return cur.is_a?(Integer) ? (s =~ /\A[-+]?\d+\z/ ? s.to_i : f.round) : f
       end
       return u8(value.dup)
     end
@@ -595,19 +599,21 @@ module WebCT
 
   def self.m_write(path, value)
     value = coerce(path, value)
+    return false if value == :__wct_bad
+    assign(path, value)
     lk = S['locks'][pkey(path)]
     lk['value'] = value if lk
-    assign(path, value)
     true
   rescue Exception
     false
   end
 
+  # Primero se aplica; solo si funciona queda congelado (sin ordenes pendientes que se apliquen luego)
   def self.m_lock(path, value = nil)
     v = value.nil? ? read_leaf(path) : coerce(path, value)
-    return false if v.nil?
-    S['locks'][pkey(path)] = { 'path' => path, 'value' => v }
+    return false if v.nil? || v == :__wct_bad
     assign(path, v)
+    S['locks'][pkey(path)] = { 'path' => path, 'value' => v }
     true
   rescue Exception
     false
