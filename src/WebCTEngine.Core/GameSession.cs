@@ -20,6 +20,28 @@ public readonly record struct GamePath(string Json)
     /// identificador de JavaScript como raíz. Lo que salga de aquí es seguro para
     /// insertar en el código que se evalúa en el juego (nunca se inserta el texto original).
     /// </summary>
+    /// <summary>Identidad en motores JavaScript: a[0] y a["0"] son la misma celda, así que las claves
+    /// numéricas pasan a número. (En Python/Ruby 17 y "17" son claves distintas: ahí se usa Normalize.)</summary>
+    public static string CanonicalJs(string json)
+    {
+        using var doc = JsonDocument.Parse(Normalize(json));
+        var parts = new List<object>();
+        int i = 0;
+        foreach (var el in doc.RootElement.EnumerateArray())
+        {
+            if (el.ValueKind == JsonValueKind.Number) parts.Add(el.GetInt32());
+            else
+            {
+                var k = el.GetString()!;
+                parts.Add(i > 0 && JsIndexRx.IsMatch(k) && int.TryParse(k, out int n) ? n : k);
+            }
+            i++;
+        }
+        return JsonSerializer.Serialize(parts);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex JsIndexRx = new(@"^(0|[1-9]\d{0,8})$");
+
     public static string Normalize(string json)
     {
         JsonDocument doc;
@@ -115,6 +137,8 @@ public sealed class GameInfo
     [JsonPropertyName("mapId")] public int MapId { get; set; }
     [JsonPropertyName("exe")] public string? Exe { get; set; }
     [JsonPropertyName("dir")] public string? Dir { get; set; }
+    /// <summary>Cambia si el juego se reinicia o la página se recarga (no al reinyectar el agente).</summary>
+    [JsonPropertyName("instance")] public string? Instance { get; set; }
     [JsonIgnore] public bool IsRenPy => Profile == "renpy";
     [JsonIgnore] public bool IsSugarCube => Profile == "sugarcube";
     /// <summary>MV/MZ (JavaScript) y XP/VX/VX Ace (RGSS, Ruby): variables, interruptores y grupo.</summary>
@@ -281,6 +305,9 @@ public sealed class GameSession : IAsyncDisposable
     private readonly RenPyClient? _rp;         // puentes por TCP: Ren'Py (webct_bridge.py) y RGSS (webct_bridge.rb)
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, string?> _frozen = new();   // ruta → valor JSON
+
+    /// <summary>Clave de un congelado según el motor (ver GamePath.CanonicalJs).</summary>
+    private string FrozenKey(GamePath p) => _cdp is not null ? GamePath.CanonicalJs(p.Json) : GamePath.Normalize(p.Json);
     private string _lang = "es";
     private bool _injectedOnce;
 
@@ -491,7 +518,7 @@ public sealed class GameSession : IAsyncDisposable
     public async Task<bool> WriteAsync(GamePath path, string value)
     {
         bool ok = await CallAsync<bool>("write", path, value).ConfigureAwait(false);
-        string key = GamePath.Normalize(path.Json);
+        string key = FrozenKey(path);
         if (ok && _frozen.ContainsKey(key)) _frozen[key] = await CurrentJsonAsync(path).ConfigureAwait(false);
         return ok;
     }
@@ -500,13 +527,13 @@ public sealed class GameSession : IAsyncDisposable
     public async Task<bool> FreezeAsync(GamePath path, string? value = null)
     {
         bool ok = await CallAsync<bool>("lock", path, value).ConfigureAwait(false);
-        if (ok) _frozen[GamePath.Normalize(path.Json)] = await CurrentJsonAsync(path).ConfigureAwait(false);
+        if (ok) _frozen[FrozenKey(path)] = await CurrentJsonAsync(path).ConfigureAwait(false);
         return ok;
     }
 
     public async Task UnfreezeAsync(GamePath path)
     {
-        _frozen.Remove(GamePath.Normalize(path.Json));
+        _frozen.Remove(FrozenKey(path));
         await CallAsync<bool>("unlock", path).ConfigureAwait(false);
     }
 
@@ -516,7 +543,7 @@ public sealed class GameSession : IAsyncDisposable
         await CallAsync<bool>("unlockAll").ConfigureAwait(false);
     }
 
-    public bool IsFrozen(GamePath path) => _frozen.ContainsKey(GamePath.Normalize(path.Json));
+    public bool IsFrozen(GamePath path) => _frozen.ContainsKey(FrozenKey(path));
 
     /// <summary>Valor completo actual en JSON (read recorta los textos largos para mostrarlos;
     /// para reponer un congelado tras F5 hace falta el valor entero).</summary>

@@ -316,7 +316,20 @@ public partial class MainWindow : Window
                        (_gameIsTemp ? " · " + Loc.T("S.Conn.TempTable") : "");
     }
 
-    private async Task ConnectAsync(int port, GameEntry? entry, bool reconnect = false)
+    private bool _reconnectRefused;
+
+    /// <summary>¿Es el mismo juego? Por .exe (NW.js/Electron), carpeta (Ren'Py/RGSS), archivo (HTML) o título.</summary>
+    private static bool SameGameAs(GameInfo a, GameInfo b)
+    {
+        if (!string.IsNullOrEmpty(a.Exe) && !string.IsNullOrEmpty(b.Exe)) return SamePath(a.Exe, b.Exe);
+        if (!string.IsNullOrEmpty(a.Dir) && !string.IsNullOrEmpty(b.Dir)) return SamePath(a.Dir, b.Dir);
+        static string Page(string u) => u.Split('#', '?')[0];
+        if (a.Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && b.Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            return string.Equals(Page(a.Url), Page(b.Url), StringComparison.OrdinalIgnoreCase);
+        return a.Title == b.Title;
+    }
+
+    private async Task ConnectAsync(int port, GameEntry? entry, bool reconnect = false, GameInfo? previous = null)
     {
         if (!reconnect) await DisconnectAsync(false);
         Status(Loc.F(reconnect ? "S.Msg.Reconnecting" : "S.Msg.Connecting", port));
@@ -348,8 +361,22 @@ public partial class MainWindow : Window
 
         if (reconnect)
         {
-            // Misma página: el agente sigue vivo (búsqueda, congelados y monitor intactos)
-            await ReapplyTableAsync(session, scripts: false);   // misma página: los scripts siguen aplicados
+            // El puerto solo sirve para encontrar la conexión: antes de tocar nada, comprobar que es el mismo juego
+            if (previous is not null && !SameGameAs(previous, session.Info))
+            {
+                _s = null;
+                _reconnectRefused = true;
+                try { await session.DisposeAsync(); } catch { }
+                UpdateConnUi();
+                Status(Loc.F("S.Msg.ReconnectOther", session.Info.Title, port, previous.Title));
+                return;
+            }
+            // Mismo proceso/página: el agente sigue vivo (scripts aplicados). Si el juego se reinició
+            // o la página se recargó, el agente es nuevo: se reaplica todo y el registro empieza de cero.
+            bool sameInstance = previous is not null && !string.IsNullOrEmpty(previous.Instance) &&
+                                previous.Instance == session.Info.Instance;
+            if (!sameInstance) { _logSeq = 0; _logByK.Clear(); }
+            await ReapplyTableAsync(session, scripts: !sameInstance);
             if (WatchOn.IsChecked == true) await session.SetWatchAsync(true);
             await PushWatchPathsAsync();
             UpdateConnUi();
@@ -417,6 +444,8 @@ public partial class MainWindow : Window
     private async Task OnLostAsync(GameSession lost)
     {
         int port = lost.Port;
+        var previous = lost.Info;
+        _reconnectRefused = false;
         _s = null;
         UpdateConnUi();
         try { await lost.DisposeAsync(); } catch { }
@@ -427,8 +456,8 @@ public partial class MainWindow : Window
             if (_s is not null) return;                       // el usuario ya se conectó a otro
             if (await GameLauncher.ProbeAnyAsync(port) is not null)
             {
-                await ConnectAsync(port, _game, reconnect: true);
-                if (_s is not null) return;
+                await ConnectAsync(port, _game, reconnect: true, previous: previous);
+                if (_s is not null || _reconnectRefused) return;   // reconectado, o el puerto es de otro juego
             }
             await Task.Delay(800 * attempt);
         }

@@ -28,7 +28,7 @@ except NameError:
 
 import renpy
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 MAX_DEPTH = 6
 MAX_LEAVES = 1500000
 EPS = 1e-6
@@ -42,6 +42,7 @@ _requests = queue.Queue()
 S = {
     "locks": {}, "scan": None, "log": [], "seq": 0, "watch": False, "snaps": {},
     "lang": "es", "poll": None, "extra": {}, "tick": 0, "port": 0, "key": None,
+    "instance": "%x%x" % (int(time.time() * 1000), id(object())),   # identifica este proceso del juego
 }
 
 
@@ -128,6 +129,8 @@ def children(obj):
         for k, v in list(obj.items()):
             if isinstance(k, STRING_TYPES) and not k.startswith("_"):
                 yield k, v
+            elif isinstance(k, INT_TYPES) and not isinstance(k, bool) and k >= 0:
+                yield k, v   # {17: 42}: la ruta lleva el entero (distinto de "17" en Python)
     elif isinstance(obj, (list, tuple)):
         for i, v in enumerate(obj):
             yield i, v
@@ -283,6 +286,11 @@ def m_nextScan(a):
     for it in sc["items"]:
         v = read_leaf(it[0])
         if match(a.get("mode"), sc["type"], v, it[1], a.get("value"), a.get("value2"), a):
+            # it[1] = referencia para el próximo filtro · it[2] = valor antes de este filtro («Anterior»)
+            if len(it) > 2:
+                it[2] = it[1]
+            else:
+                it.append(it[1])
             it[1] = v
             out.append(it)
     sc["items"] = out
@@ -300,7 +308,8 @@ def m_results(offset, count):
         return {"total": 0, "rows": []}
     rows = []
     for i in range(offset, min(len(sc["items"]), offset + count)):
-        p, o = sc["items"][i]
+        it = sc["items"][i]
+        p, o = it[0], (it[2] if len(it) > 2 else it[1])
         rows.append({"i": i, "path": p, "pathText": fmt_path(p), "label": label(p),
                      "value": short(read_leaf(p)), "previous": short(o), "locked": pkey(p) in S["locks"]})
     return {"total": len(sc["items"]), "rows": rows}
@@ -454,7 +463,8 @@ def poll_monitor():
         prev = S["poll"]
         if prev is not None and k in prev and prev[k] != v and k not in S["locks"]:
             if where[0] is None:
-                where[0] = where_now()
+                # por sondeo solo se sabe dónde estaba el juego al notar el cambio, no quién lo hizo
+                where[0] = L(u"detectado en ", u"detected at ") + where_now()
             log_write(p, prev[k], v, where[0], False)
 
     walk([r for r in store_roots() if r != ["persistent"]], on_leaf, max_depth=5, limit=20000)
@@ -549,7 +559,8 @@ def m_info():
     except Exception:
         pass
     return {"profile": "renpy", "title": title(), "url": "renpy://", "engine": "Ren'Py " + renpy.version_only,
-            "inGame": in_game, "mapId": 0, "exe": None, "dir": renpy.config.basedir}
+            "inGame": in_game, "mapId": 0, "exe": None, "dir": renpy.config.basedir,
+            "instance": S["instance"]}
 
 
 def m_eval(code):
@@ -594,6 +605,12 @@ def tick():
             job = _requests.get_nowait()
         except queue.Empty:
             break
+        # Si Web CT ya recibió "busy" por esta orden, se descarta: nunca se ejecuta tarde
+        # (un script que suma oro no debe correr dos veces si el usuario reintenta).
+        with job["lock"]:
+            if job["state"] != "pending":
+                continue
+            job["state"] = "running"
         try:
             fn = METHODS[job["m"]]
             job["result"] = {"ok": True, "r": fn(*job.get("a", []))}
@@ -650,9 +667,18 @@ def handle_client(conn):
                 resp = {"id": rid, "ok": True, "r": {"engine": "renpy", "version": VERSION, "title": title(),
                                                      "dir": renpy.config.basedir}}
             else:
-                job = {"m": req.get("m"), "a": req.get("a") or [], "event": threading.Event()}
+                job = {"m": req.get("m"), "a": req.get("a") or [], "event": threading.Event(),
+                       "lock": threading.Lock(), "state": "pending"}
                 _requests.put(job)
-                if job["event"].wait(float(req.get("timeout", 30))):
+                done = job["event"].wait(float(req.get("timeout", 30)))
+                if not done:
+                    with job["lock"]:
+                        if job["state"] == "pending":
+                            job["state"] = "cancelled"   # el hilo del juego la descartará
+                    if job["state"] == "running":
+                        job["event"].wait()             # ya empezó: se espera su resultado real
+                        done = True
+                if done:
                     resp = dict(job["result"], id=rid)
                 else:
                     resp = {"id": rid, "ok": False, "e": "busy"}

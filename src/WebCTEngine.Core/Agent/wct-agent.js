@@ -3,7 +3,7 @@
 // Todas las funciones públicas devuelven valores serializables a JSON.
 (function () {
 "use strict";
-var VERSION = "1.2.1";
+var VERSION = "1.2.2";
 var W = window;
 if (W.__wct && W.__wct.version === VERSION) { return; }
 // Versión anterior inyectada: soltar sus congelados y detener sus temporizadores
@@ -44,7 +44,13 @@ function fmtTail(tail) {
 	}
 	return s;
 }
-function pkey(path) { return JSON.stringify(path); }
+// Identidad de una ruta: en JavaScript a[0] y a["0"] son la misma celda, así que las claves
+// numéricas se guardan como número (si no, dos congelados distintos pisarían la misma variable).
+function pkey(path) {
+	return JSON.stringify(path.map(function (k, i) {
+		return i > 0 && typeof k === "string" && /^(0|[1-9]\d{0,8})$/.test(k) ? Number(k) : k;
+	}));
+}
 function short(v) {
 	if (typeof v === "string") {
 		if (v.length <= 80) { return v; }
@@ -69,7 +75,9 @@ function profile() {
 function isRM() { var p = profile(); return p === "rmmv" || p === "rmmz"; }
 
 A.info = function () {
-	var p = profile(), r = { profile: p, title: document.title || "", url: String(location.href) };
+	// instance: cambia si la página se recarga o el juego se reinicia (no al reinyectar el agente)
+	if (!W.__wct_iid) { W.__wct_iid = Date.now().toString(36) + Math.random().toString(36).slice(2); }
+	var p = profile(), r = { profile: p, title: document.title || "", url: String(location.href), instance: W.__wct_iid };
 	try { r.exe = (typeof process !== "undefined" && process.execPath) ? String(process.execPath) : null; } catch (e) { r.exe = null; }
 	if (p === "rmmv" || p === "rmmz") {
 		r.engine = "RPG Maker " + W.Utils.RPGMAKER_NAME + " " + (W.Utils.RPGMAKER_VERSION || "");
@@ -355,7 +363,8 @@ A.nextScan = function (args) {
 	var t0 = Date.now(), out = [], items = scan.items, opt = args;
 	for (var i = 0; i < items.length; i++) {
 		var it = items[i], v = readLeaf(it.p);
-		if (match(args.mode, scan.type, v, it.o, args.value, args.value2, opt)) { it.o = v; out.push(it); }
+		// it.o = referencia para el próximo filtro · it.b = valor que tenía antes de este filtro (columna «Anterior»)
+		if (match(args.mode, scan.type, v, it.o, args.value, args.value2, opt)) { it.b = it.o; it.o = v; out.push(it); }
 	}
 	scan.items = out;
 	return { count: out.length, ms: Date.now() - t0 };
@@ -370,7 +379,7 @@ A.results = function (offset, count) {
 	for (var i = offset; i < end; i++) {
 		var it = scan.items[i];
 		rows.push({ i: i, path: it.p, pathText: fmtPath(it.p), label: A.label(it.p),
-		            value: short(readLeaf(it.p)), previous: short(it.o), locked: !!locks[pkey(it.p)] });
+		            value: short(readLeaf(it.p)), previous: short(it.b !== undefined ? it.b : it.o), locked: !!locks[pkey(it.p)] });
 	}
 	return { total: scan.items.length, rows: rows };
 };
@@ -633,7 +642,8 @@ timers.push(setInterval(function () {
 		if (v !== null && typeof v === "object") { return; }
 		snap[k] = v;
 		if (pollSnap && k in pollSnap && pollSnap[k] !== v && !locks[k]) {
-			if (where === null) { where = whereNow(); }
+			// Por sondeo solo se sabe dónde estaba el juego al notar el cambio, no quién lo hizo
+			if (where === null) { where = L("detectado en ", "detected at ") + whereNow(); }
 			logWrite(p, pollSnap[k], v, where, false);
 		}
 	});

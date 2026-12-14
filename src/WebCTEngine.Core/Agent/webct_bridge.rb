@@ -12,6 +12,7 @@ unless $__wct
     'ctx' => nil, 'ce' => {}, 'cemap' => nil, 'bypass' => false
   }
 end
+$__wct['iid'] ||= sprintf('%x%x', (Time.now.to_f * 1000).to_i, rand(0x7fffffff))   # identifica este proceso del juego
 $__wct['port'] = __WCT_PORT__
 $__wct['key'] = '__WCT_KEY__'
 $__wct['orig'] = '__WCT_SCRIPTS__'
@@ -521,6 +522,8 @@ module WebCT
     sc['items'].each do |it|
       v = read_leaf(it[0])
       if match(a['mode'], sc['type'], v, it[1], a['value'], a['value2'], a)
+        # it[1] = referencia para el proximo filtro; it[2] = valor antes de este filtro (columna Anterior)
+        it[2] = it[1]
         it[1] = v
         out << it
       end
@@ -541,7 +544,9 @@ module WebCT
     i = offset
     last = [sc['items'].size, offset + count].min
     while i < last
-      p, o = sc['items'][i]
+      it = sc['items'][i]
+      p = it[0]
+      o = it.size > 2 ? it[2] : it[1]
       rows << { 'i' => i, 'path' => p, 'pathText' => fmt_path(p), 'label' => label(p),
                 'value' => short(read_leaf(p)), 'previous' => short(o), 'locked' => S['locks'].key?(pkey(p)) }
       i += 1
@@ -748,7 +753,7 @@ module WebCT
       k = pkey(p)
       snap[k] = v
       if prev && prev.key?(k) && prev[k] != v && !S['locks'].key?(k)
-        src ||= where_now
+        src ||= L('detectado en ', 'detected at ') + where_now   # por sondeo: donde se noto, no quien lo hizo
         log_write(p, prev[k], v, src, false)
       end
     end
@@ -942,7 +947,8 @@ module WebCT
   def self.m_info
     map = ($game_map ? $game_map.map_id.to_i : 0) rescue 0
     { 'profile' => 'rgss', 'title' => title, 'url' => 'rgss://', 'engine' => engine,
-      'inGame' => !$game_party.nil? && map > 0, 'mapId' => map, 'exe' => nil, 'dir' => t(S['dir']) }
+      'inGame' => !$game_party.nil? && map > 0, 'mapId' => map, 'exe' => nil, 'dir' => t(S['dir']),
+      'instance' => S['iid'] }
   end
 
   def self.m_eval(code)
@@ -982,7 +988,7 @@ module WebCT
     id = req['id']
     m = req['m'].to_s
     if m == 'hello'
-      return { 'id' => id, 'ok' => true, 'r' => { 'engine' => 'rgss', 'version' => '1.1.0', 'title' => title,
+      return { 'id' => id, 'ok' => true, 'r' => { 'engine' => 'rgss', 'version' => '1.2.0', 'title' => title,
                                                    'dir' => t(S['dir']), 'rgss' => rgss } }
     end
     return { 'id' => id, 'ok' => false, 'e' => 'unknown method ' + m } unless METHODS.include?(m)
