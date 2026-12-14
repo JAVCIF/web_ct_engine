@@ -138,6 +138,10 @@ C# / WPF on .NET 10. Tests: `tests/mock/*.html` in Chrome with `--remote-debuggi
 - A Steam "verify files" may undo the patch; just launch again from Web CT.
 - Use it on single-player games. Inspired by Cheat Engine and [Lucid-Engine](https://github.com/Galactic647/Lucid-Engine).
 
+### License
+
+[MIT](LICENSE) © JAVCIF
+
 ---
 
 ## Español
@@ -202,3 +206,7 @@ Bájalo de **[Releases](https://github.com/JAVCIF/web_ct_engine/releases)** (nor
 4. Guarda la tabla como `.wcte` para reusarla o compartirla.
 
 Compilar y pruebas: ver la sección [Build](#build).
+
+### Licencia
+
+[MIT](LICENSE) © JAVCIF
