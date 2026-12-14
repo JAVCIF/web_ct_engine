@@ -34,8 +34,8 @@ jobs:
           dotnet publish src/WebCTEngine.App -c Release -o publish
           dotnet publish src/WebCTEngine.App -c Release -o publish-portable -p:SelfContained=true -p:EnableCompressionInSingleFile=true
           New-Item -ItemType Directory dist | Out-Null
-          Compress-Archive -Path publish/WebCTEngine.exe, README.md -DestinationPath "dist/WebCTEngine_$env:TAG.zip"
-          Compress-Archive -Path publish-portable/WebCTEngine.exe, README.md -DestinationPath "dist/WebCTEngine_$($env:TAG)_portable.zip"
+          Compress-Archive -Path publish/WebCTEngine.exe, README.md, LICENSE -DestinationPath "dist/WebCTEngine_$env:TAG.zip"
+          Compress-Archive -Path publish-portable/WebCTEngine.exe, README.md, LICENSE -DestinationPath "dist/WebCTEngine_$($env:TAG)_portable.zip"
 
       - name: Crear release
         shell: pwsh
