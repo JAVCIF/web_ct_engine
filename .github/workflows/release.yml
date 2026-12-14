@@ -1,4 +1,7 @@
-# Al subir una etiqueta vX.Y.Z: compila en Windows y publica el release con los dos .zip.
+# Compila en Windows y publica el release con los dos .zip.
+# - Al subir una etiqueta vX.Y.Z, o
+# - a mano: Actions → Release → Run workflow → escribe la versión (ej. v1.4.0);
+#   si la etiqueta no existe, se crea sobre el último commit de main.
 name: Release
 
 on:
@@ -7,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Etiqueta existente (ej. v1.4.0)'
+        description: 'Versión (ej. v1.4.0); se crea la etiqueta si no existe'
         required: true
 
 permissions:
@@ -20,8 +23,6 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -43,8 +44,6 @@ jobs:
         run: |
           $notes = ".github/release-notes/$env:TAG.md"
           $files = (Get-ChildItem dist/*.zip).FullName
-          if (Test-Path $notes) {
-            gh release create $env:TAG @files --title "Web CT Engine $env:TAG" --notes-file $notes
-          } else {
-            gh release create $env:TAG @files --title "Web CT Engine $env:TAG" --generate-notes
-          }
+          $args = @($env:TAG) + $files + @('--title', "Web CT Engine $env:TAG", '--target', '${{ github.sha }}')
+          if (Test-Path $notes) { $args += @('--notes-file', $notes) } else { $args += '--generate-notes' }
+          gh release create @args
