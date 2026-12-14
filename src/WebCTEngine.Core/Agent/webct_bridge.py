@@ -328,6 +328,15 @@ def coerce(path, value):
     return value
 
 
+def m_readRaw(path):
+    """Valor completo (sin recortar) para recordar congelados."""
+    try:
+        v = resolve(path)
+    except Exception:
+        return {"exists": False, "value": None}
+    return {"exists": True, "value": v if is_leaf(v) else None}
+
+
 def m_read(paths):
     out = []
     for p in paths:
@@ -552,7 +561,7 @@ def m_setLang(l):
 
 METHODS = {
     "info": m_info, "firstScan": m_firstScan, "nextScan": m_nextScan, "resetScan": m_resetScan,
-    "results": m_results, "read": m_read, "write": m_write, "lock": m_lock, "unlock": m_unlock,
+    "results": m_results, "read": m_read, "readRaw": m_readRaw, "write": m_write, "lock": m_lock, "unlock": m_unlock,
     "unlockAll": m_unlockAll, "vars": m_vars, "watch": m_watch, "watchPaths": m_watchPaths,
     "logSince": m_logSince, "clearLog": m_clearLog, "snapshot": m_snapshot, "diff": m_diff,
     "eval": m_eval, "setLang": m_setLang,

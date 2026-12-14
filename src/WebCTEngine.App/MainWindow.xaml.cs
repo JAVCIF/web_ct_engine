@@ -338,6 +338,10 @@ public partial class MainWindow : Window
         session.Reinjected += () => Dispatcher.InvokeAsync(async () =>
         {
             if (_s != session) return;
+            // Agente nuevo: su monitor arranca apagado y su registro vuelve a contar desde 0
+            _logSeq = 0; _logByK.Clear();
+            if (WatchOn.IsChecked == true) await session.SetWatchAsync(true);
+            await PushWatchPathsAsync();
             await ReapplyTableAsync(session, scripts: true);
             Status(Loc.T("S.Msg.Reapplied"));
         });
@@ -1309,10 +1313,24 @@ public partial class MainWindow : Window
             SaveCfg();
             GamesGrid.SelectedItem = _games.FirstOrDefault(r => r.Entry == g);
 
-            bool connectedToIt = _s is { IsConnected: true } && _game == g;
+            bool connected = _s is { IsConnected: true };
+            bool connectedToIt = connected && _game == g;
             if (connectedToIt) { RebuildCheatRows(); await PushWatchPathsAsync(); }
             else
             {
+                // La tabla de B nunca se muestra mientras la sesión sigue conectada a A:
+                // sus filas actuarían sobre el juego equivocado.
+                if (connected)
+                {
+                    string cur = _game?.Name ?? _s!.Info.Title;
+                    if (MessageBox.Show(this, Loc.F("S.Msg.SwitchTableConnected", cur, g.Name), "Web CT Engine",
+                                        MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                    {
+                        Status(Loc.F("S.Msg.TableSavedFor", Path.GetFileName(path), g.Name, cur));
+                        return;
+                    }
+                    await DisconnectAsync(false);
+                }
                 _game = g; _gameIsTemp = false;
                 RebuildCheatRows();
             }
@@ -1326,9 +1344,16 @@ public partial class MainWindow : Window
         }
         else
         {
-            // Sin juego: la tabla queda temporal (se puede guardar como .wcte o asociar después)
-            if (_s is null) { _game = new GameEntry { Name = gameName }; _gameIsTemp = true; }
-            else EnsureTableOwner();
+            // Sin juego: la tabla queda temporal (se puede guardar como .wcte o asociar después).
+            // Si hay un juego conectado, solo se mezcla con su tabla si el usuario lo confirma.
+            if (_s is { IsConnected: true })
+            {
+                string cur = _game?.Name ?? _s.Info.Title;
+                if (MessageBox.Show(this, Loc.F("S.Msg.AddTableToConnected", Path.GetFileName(path), cur), "Web CT Engine",
+                                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                EnsureTableOwner();
+            }
+            else { _game = new GameEntry { Name = gameName }; _gameIsTemp = true; }
             foreach (var c in f.Entries) _game!.Table.Add(c);
             RebuildCheatRows();
             Nav.SelectedIndex = PageTable;

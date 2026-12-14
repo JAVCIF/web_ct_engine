@@ -585,6 +585,14 @@ module WebCT
     end
   end
 
+  # Valor completo (sin recortar) para recordar congelados
+  def self.m_readRaw(path)
+    v = resolve(path)
+    { 'exists' => true, 'value' => leaf?(v) ? v : nil }
+  rescue Exception
+    { 'exists' => false, 'value' => nil }
+  end
+
   def self.m_write(path, value)
     value = coerce(path, value)
     lk = S['locks'][pkey(path)]
@@ -943,7 +951,7 @@ module WebCT
     S['lang'] = l == 'en' ? 'en' : 'es'
   end
 
-  METHODS = %w(info firstScan nextScan resetScan results read write lock unlock unlockAll vars watch
+  METHODS = %w(info firstScan nextScan resetScan results read readRaw write lock unlock unlockAll vars watch
                watchPaths logSince clearLog snapshot diff eval setLang rmParty rmSetGold rmSetItem
                rmSetActor) unless const_defined?(:METHODS)
 

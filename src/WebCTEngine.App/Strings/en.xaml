@@ -219,6 +219,9 @@
     <sys:String x:Key="S.Msg.ReplaceTable" xml:space="preserve">“{0}” already has a table with {1} entries.&#10;&#10;Yes: replace it · No: merge both · Cancel: don't open</sys:String>
     <sys:String x:Key="S.Msg.TableOpened" xml:space="preserve">Table “{0}” loaded for {1} ({2} entries, all disabled).</sys:String>
     <sys:String x:Key="S.Msg.TableOpenedTemp" xml:space="preserve">Table “{0}” loaded without a game ({1} entries).</sys:String>
+    <sys:String x:Key="S.Msg.SwitchTableConnected" xml:space="preserve">You are connected to “{0}” and this table belongs to “{1}”.&#10;&#10;Disconnect from “{0}” and show the table of “{1}”?&#10;If you choose No, the table is saved to “{1}” and you stay on “{0}”.</sys:String>
+    <sys:String x:Key="S.Msg.TableSavedFor" xml:space="preserve">Table “{0}” saved to {1}; still connected to {2}.</sys:String>
+    <sys:String x:Key="S.Msg.AddTableToConnected" xml:space="preserve">Table “{0}” doesn’t say which game it belongs to.&#10;&#10;Add it to the table of “{1}”, the connected game?</sys:String>
     <sys:String x:Key="S.Msg.LaunchNow" xml:space="preserve">Launch “{0}” now with the connection?</sys:String>
     <sys:String x:Key="S.Vars.Refresh" xml:space="preserve">Refresh</sys:String>
 </ResourceDictionary>

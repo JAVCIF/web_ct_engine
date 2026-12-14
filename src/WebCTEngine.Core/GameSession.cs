@@ -486,10 +486,22 @@ public sealed class GameSession : IAsyncDisposable
 
     public bool IsFrozen(GamePath path) => _frozen.ContainsKey(GamePath.Normalize(path.Json));
 
+    /// <summary>Valor completo actual en JSON (read recorta los textos largos para mostrarlos;
+    /// para reponer un congelado tras F5 hace falta el valor entero).</summary>
     private async Task<string?> CurrentJsonAsync(GamePath p)
     {
-        var r = await ReadAsync([p]).ConfigureAwait(false);
-        return r.Count == 1 && r[0].Exists ? r[0].Value.GetRawText() : null;
+        try
+        {
+            var r = await CallAsync<JsonElement>("readRaw", p).ConfigureAwait(false);
+            return r.ValueKind == JsonValueKind.Object && r.TryGetProperty("exists", out var ex) && ex.ValueKind == JsonValueKind.True
+                   && r.TryGetProperty("value", out var v) ? v.GetRawText() : null;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Puente de una versión anterior sin readRaw: se usa la lectura normal
+            var r = await ReadAsync([p]).ConfigureAwait(false);
+            return r.Count == 1 && r[0].Exists ? r[0].Value.GetRawText() : null;
+        }
     }
 
     /// <summary>"var" | "sw" (RPG Maker) · "f" | "sf" | "tf" (Tyrano)</summary>

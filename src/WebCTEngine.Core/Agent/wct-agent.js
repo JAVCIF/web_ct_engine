@@ -3,7 +3,7 @@
 // Todas las funciones públicas devuelven valores serializables a JSON.
 (function () {
 "use strict";
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 var W = window;
 if (W.__wct && W.__wct.version === VERSION) { return; }
 // Versión anterior inyectada: soltar sus congelados y detener sus temporizadores
@@ -384,6 +384,12 @@ A.read = function (paths) {
 		var v = readLeaf(p);
 		return { value: v === undefined ? null : short(v), exists: v !== undefined, locked: !!locks[pkey(p)], label: A.label(p) };
 	});
+};
+
+// Valor completo (sin recortar): lo usa Web CT para recordar los congelados y reponerlos tras F5
+A.readRaw = function (path) {
+	var v = readLeaf(path);
+	return { exists: v !== undefined, value: v === undefined ? null : v };
 };
 
 function coerce(path, value) {
