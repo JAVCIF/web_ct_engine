@@ -1,0 +1,224 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="S.Msg.ConfirmSameGame" xml:space="preserve">En el puerto {1} está abierto «{0}», pero el juego no dice qué .exe es.&#10;&#10;¿Es «{2}»? (Si dices que sí, se le aplicará su tabla y sus congelados.)</sys:String>
+    <sys:String x:Key="S.Msg.OtherGame" xml:space="preserve">El juego conectado («{0}») no es «{1}»: se usa una tabla temporal.</sys:String>
+    <sys:String x:Key="S.Msg.ImportSkipped" xml:space="preserve">Se ignoraron {0} rutas no válidas.</sys:String>
+    <sys:String x:Key="S.Conn.NoneSub" xml:space="preserve">Abre un juego desde «Juegos» o conéctate a uno ya abierto con depuración.</sys:String>
+    <sys:String x:Key="S.Set.AboutText" xml:space="preserve">Web CT Engine — escáner y tabla de trucos para juegos web y Ren'Py: RPG Maker MV/MZ, TyranoScript, Twine (SugarCube), NW.js/Electron, HTML y Ren'Py 7/8. Solo toca lo mínimo (package.json o el puente de Ren'Py), siempre reversible.</sys:String>
+    <sys:String x:Key="S.Msg.NoPortLong" xml:space="preserve">El juego abrió pero no respondió.&#10;&#10;Ren'Py: revisa que el juego pueda escribir en su carpeta game/. RPG Maker XP/VX/VX Ace: revisa que el juego pueda escribir en su carpeta y que no sea un .exe empaquetado (Enigma, etc.). NW.js/Electron: si es un .exe empaquetado o tiene la depuración desactivada, no se puede conectar.</sys:String>
+    <sys:String x:Key="S.Msg.PortBusy" xml:space="preserve">El puerto {0} ya lo usa otro programa o juego abierto con depuración. Ciérralo o cambia el puerto en Ajustes.</sys:String>
+    <sys:String x:Key="S.Msg.NotPatched" xml:space="preserve">Ese juego no tenía cambios de Web CT Engine.</sys:String>
+    <sys:String x:Key="S.Msg.Restored" xml:space="preserve">Cambios de Web CT deshechos: el juego vuelve a su estado original.</sys:String>
+    <sys:String x:Key="S.Games.Hint" xml:space="preserve">Arrastra aquí un Game.exe, un .html (Twine) o su carpeta. RPG Maker/NW.js: se agrega el puerto a package.json; Ren'Py: se copia un puente (webct_bridge) a game/; RPG Maker XP/VX/VX Ace: se agrega WebCT_Scripts.dat y Game.ini apunta a él; HTML: se abre en Edge/Chrome con perfil propio. «Restaurar original» deshace los cambios.</sys:String>
+    <sys:String x:Key="S.Games.Restore" xml:space="preserve">Restaurar original</sys:String>
+    <sys:String x:Key="S.Set.PortHint" xml:space="preserve">Se escribe en package.json del juego al abrirlo (con respaldo). Cámbialo solo si 9222 está ocupado.</sys:String>
+    <sys:String x:Key="S.Set.Port" xml:space="preserve">Puerto de depuración</sys:String>
+    <sys:String x:Key="S.Nav.Games" xml:space="preserve">Juegos</sys:String>
+    <sys:String x:Key="S.Nav.Scanner" xml:space="preserve">Escáner</sys:String>
+    <sys:String x:Key="S.Nav.Table" xml:space="preserve">Tabla de trucos</sys:String>
+    <sys:String x:Key="S.Nav.Vars" xml:space="preserve">Variables</sys:String>
+    <sys:String x:Key="S.Nav.Monitor" xml:space="preserve">Monitor</sys:String>
+    <sys:String x:Key="S.Nav.Console" xml:space="preserve">Consola</sys:String>
+    <sys:String x:Key="S.Nav.Settings" xml:space="preserve">Ajustes</sys:String>
+    <sys:String x:Key="S.Conn.None" xml:space="preserve">Sin conexión</sys:String>
+    <sys:String x:Key="S.Conn.Find" xml:space="preserve">Buscar juegos abiertos</sys:String>
+    <sys:String x:Key="S.Conn.Disconnect" xml:space="preserve">Desconectar</sys:String>
+    <sys:String x:Key="S.Conn.Port" xml:space="preserve">puerto</sys:String>
+    <sys:String x:Key="S.Conn.TitleScreen" xml:space="preserve">pantalla de título (las variables aparecen al cargar partida)</sys:String>
+    <sys:String x:Key="S.Conn.TempTable" xml:space="preserve">tabla temporal: agrega el juego en «Juegos» para guardarla</sys:String>
+    <sys:String x:Key="S.Games.Add" xml:space="preserve">Agregar juego…</sys:String>
+    <sys:String x:Key="S.Games.Launch" xml:space="preserve">Abrir con conexión</sys:String>
+    <sys:String x:Key="S.Games.Shortcut" xml:space="preserve">Crear acceso directo</sys:String>
+    <sys:String x:Key="S.Games.OpenFolder" xml:space="preserve">Abrir carpeta</sys:String>
+    <sys:String x:Key="S.Games.Remove" xml:space="preserve">Quitar</sys:String>
+    <sys:String x:Key="S.Games.OpenTitle" xml:space="preserve">Juegos abiertos con depuración</sys:String>
+    <sys:String x:Key="S.Games.Scan" xml:space="preserve">Buscar</sys:String>
+    <sys:String x:Key="S.Games.ConnectSel" xml:space="preserve">Conectar</sys:String>
+    <sys:String x:Key="S.Col.Name" xml:space="preserve">Nombre</sys:String>
+    <sys:String x:Key="S.Col.Engine" xml:space="preserve">Motor</sys:String>
+    <sys:String x:Key="S.Col.LastPlayed" xml:space="preserve">Última vez</sys:String>
+    <sys:String x:Key="S.Col.Path" xml:space="preserve">Ruta</sys:String>
+    <sys:String x:Key="S.Col.Desc" xml:space="preserve">Descripción</sys:String>
+    <sys:String x:Key="S.Col.Value" xml:space="preserve">Valor</sys:String>
+    <sys:String x:Key="S.Col.Previous" xml:space="preserve">Anterior</sys:String>
+    <sys:String x:Key="S.Col.Freeze" xml:space="preserve">Congelar</sys:String>
+    <sys:String x:Key="S.Col.Time" xml:space="preserve">Hora</sys:String>
+    <sys:String x:Key="S.Col.Before" xml:space="preserve">Antes</sys:String>
+    <sys:String x:Key="S.Col.After" xml:space="preserve">Después</sys:String>
+    <sys:String x:Key="S.Col.Source" xml:space="preserve">Origen</sys:String>
+    <sys:String x:Key="S.Col.Blocked" xml:space="preserve">Bloqueado</sys:String>
+    <sys:String x:Key="S.Scan.Value" xml:space="preserve">Valor</sys:String>
+    <sys:String x:Key="S.Scan.And" xml:space="preserve">y</sys:String>
+    <sys:String x:Key="S.Scan.Type" xml:space="preserve">Tipo</sys:String>
+    <sys:String x:Key="S.Scan.Scope" xml:space="preserve">Ámbito</sys:String>
+    <sys:String x:Key="S.Scan.Mode" xml:space="preserve">Búsqueda</sys:String>
+    <sys:String x:Key="S.Scan.First" xml:space="preserve">Primera búsqueda</sys:String>
+    <sys:String x:Key="S.Scan.Next" xml:space="preserve">Siguiente búsqueda</sys:String>
+    <sys:String x:Key="S.Scan.Reset" xml:space="preserve">Nueva búsqueda</sys:String>
+    <sys:String x:Key="S.Scan.Rounded" xml:space="preserve">Redondeado</sys:String>
+    <sys:String x:Key="S.Scan.AddToTable" xml:space="preserve">Agregar a la tabla</sys:String>
+    <sys:String x:Key="S.Scan.NeedValue" xml:space="preserve">Escribe un valor para este tipo de búsqueda.</sys:String>
+    <sys:String x:Key="S.Scan.Busy" xml:space="preserve">Buscando…</sys:String>
+    <sys:String x:Key="S.Scan.Done" xml:space="preserve">Resultados: {0:N0} ({1} ms).</sys:String>
+    <sys:String x:Key="S.Scan.Truncated" xml:space="preserve">Se alcanzó el límite de valores revisados; usa el ámbito «Juego».</sys:String>
+    <sys:String x:Key="S.Scan.Showing" xml:space="preserve">Mostrando los primeros {0:N0}.</sys:String>
+    <sys:String x:Key="S.Type.Number" xml:space="preserve">Número</sys:String>
+    <sys:String x:Key="S.Type.Text" xml:space="preserve">Texto</sys:String>
+    <sys:String x:Key="S.Type.Bool" xml:space="preserve">Sí/No (switch)</sys:String>
+    <sys:String x:Key="S.Scope.Game" xml:space="preserve">Datos del juego</sys:String>
+    <sys:String x:Key="S.Scope.All" xml:space="preserve">Todo (más lento)</sys:String>
+    <sys:String x:Key="S.Mode.Unknown" xml:space="preserve">Valor desconocido</sys:String>
+    <sys:String x:Key="S.Mode.Exact" xml:space="preserve">Valor exacto</sys:String>
+    <sys:String x:Key="S.Mode.NotEqual" xml:space="preserve">Distinto de</sys:String>
+    <sys:String x:Key="S.Mode.Contains" xml:space="preserve">Contiene</sys:String>
+    <sys:String x:Key="S.Mode.Greater" xml:space="preserve">Mayor que</sys:String>
+    <sys:String x:Key="S.Mode.Less" xml:space="preserve">Menor que</sys:String>
+    <sys:String x:Key="S.Mode.Between" xml:space="preserve">Entre</sys:String>
+    <sys:String x:Key="S.Mode.Changed" xml:space="preserve">Cambió</sys:String>
+    <sys:String x:Key="S.Mode.Unchanged" xml:space="preserve">No cambió</sys:String>
+    <sys:String x:Key="S.Mode.Increased" xml:space="preserve">Aumentó</sys:String>
+    <sys:String x:Key="S.Mode.Decreased" xml:space="preserve">Disminuyó</sys:String>
+    <sys:String x:Key="S.Mode.IncreasedBy" xml:space="preserve">Aumentó en…</sys:String>
+    <sys:String x:Key="S.Mode.DecreasedBy" xml:space="preserve">Disminuyó en…</sys:String>
+    <sys:String x:Key="S.Table.Remove" xml:space="preserve">Quitar</sys:String>
+    <sys:String x:Key="S.Table.UnfreezeAll" xml:space="preserve">Descongelar todo</sys:String>
+    <sys:String x:Key="S.Table.AddPath" xml:space="preserve">Agregar ruta</sys:String>
+    <sys:String x:Key="S.Table.ManualTip" xml:space="preserve">Ejemplo: $gameParty._gold · $gameVariables._data[25] · TYRANO.kag.stat.f.amor</sys:String>
+    <sys:String x:Key="S.Table.Import" xml:space="preserve">Importar…</sys:String>
+    <sys:String x:Key="S.Table.Hint" xml:space="preserve">Casilla «Activo»: congela un valor, activa un script ([ENABLE]/[DISABLE]) o un grupo. Clic derecho: grupos, mover, opciones del grupo. Doble clic en «Valor» de un script para editarlo; ▾/▸ pliega un grupo. «Guardar…» crea un .wcte con la tabla y el juego para el que es.</sys:String>
+    <sys:String x:Key="S.Vars.Filter" xml:space="preserve">Filtrar</sys:String>
+    <sys:String x:Key="S.Vars.NonZero" xml:space="preserve">Solo con valor</sys:String>
+    <sys:String x:Key="S.Vars.Variables" xml:space="preserve">Variables</sys:String>
+    <sys:String x:Key="S.Vars.Switches" xml:space="preserve">Switches</sys:String>
+    <sys:String x:Key="S.Vars.TyF" xml:space="preserve">f (partida)</sys:String>
+    <sys:String x:Key="S.Vars.TySf" xml:space="preserve">sf (sistema)</sys:String>
+    <sys:String x:Key="S.Vars.TyTf" xml:space="preserve">tf (temporal)</sys:String>
+    <sys:String x:Key="S.Vars.NotAvailable" xml:space="preserve">Este motor no tiene tabla de variables; usa el Escáner.</sys:String>
+    <sys:String x:Key="S.Vars.Empty" xml:space="preserve">Sin variables (¿estás en la pantalla de título?).</sys:String>
+    <sys:String x:Key="S.Vars.Count" xml:space="preserve">Entradas: {0:N0}.</sys:String>
+    <sys:String x:Key="S.Mon.Record" xml:space="preserve">Registrar cambios</sys:String>
+    <sys:String x:Key="S.Mon.OnlyBlocked" xml:space="preserve">Solo intentos bloqueados</sys:String>
+    <sys:String x:Key="S.Mon.Clear" xml:space="preserve">Limpiar</sys:String>
+    <sys:String x:Key="S.Mon.Hint" xml:space="preserve">«Origen» dice qué lo cambió: RPG Maker → evento común (CE) o de mapa; Tyrano → archivo.ks:línea; Twine → pasaje; Ren'Py → archivo.rpy:línea. Además se vigilan las rutas de la Tabla de trucos en cualquier motor. «Bloqueado» = el juego intentó cambiar algo congelado.</sys:String>
+    <sys:String x:Key="S.Con.Run" xml:space="preserve">Ejecutar</sys:String>
+    <sys:String x:Key="S.Con.Hint" xml:space="preserve">Ctrl+Enter ejecuta dentro del juego: JavaScript (ej.: $gameParty.gainGold(5000)), Python en Ren'Py (ej.: gold = 9999) o Ruby en RPG Maker XP/VX/VX Ace (ej.: $game_party.gain_gold(5000)).</sys:String>
+    <sys:String x:Key="S.Set.Lang" xml:space="preserve">Idioma</sys:String>
+    <sys:String x:Key="S.Set.Browse" xml:space="preserve">Examinar…</sys:String>
+    <sys:String x:Key="S.Set.Detect" xml:space="preserve">Detectar</sys:String>
+    <sys:String x:Key="S.Set.LeHint" xml:space="preserve">Marca «Locale Emulator» en un juego para abrirlo a través de LEProc.</sys:String>
+    <sys:String x:Key="S.Set.Refresh" xml:space="preserve">Refresco (ms)</sys:String>
+    <sys:String x:Key="S.Set.About" xml:space="preserve">Acerca de</sys:String>
+    <sys:String x:Key="S.Dlg.ExeFilter" xml:space="preserve">Juego (*.exe, *.html)|*.exe;*.html;*.htm</sys:String>
+    <sys:String x:Key="S.Msg.Connecting" xml:space="preserve">Conectando al puerto {0}…</sys:String>
+    <sys:String x:Key="S.Msg.ConnectFail" xml:space="preserve">No se pudo conectar al puerto {0}: {1}</sys:String>
+    <sys:String x:Key="S.Msg.Connected" xml:space="preserve">Conectado: {0} ({1}).</sys:String>
+    <sys:String x:Key="S.Msg.Reconnecting" xml:space="preserve">Reconectando al puerto {0}…</sys:String>
+    <sys:String x:Key="S.Msg.Reconnected" xml:space="preserve">Reconectado.</sys:String>
+    <sys:String x:Key="S.Msg.Disconnected" xml:space="preserve">Desconectado.</sys:String>
+    <sys:String x:Key="S.Msg.Lost" xml:space="preserve">Se perdió la conexión (¿se cerró el juego?).</sys:String>
+    <sys:String x:Key="S.Msg.Scanning" xml:space="preserve">Buscando juegos abiertos…</sys:String>
+    <sys:String x:Key="S.Msg.FoundOpen" xml:space="preserve">Juegos abiertos con depuración: {0}.</sys:String>
+    <sys:String x:Key="S.Msg.NoExe" xml:space="preserve">No se encontró un .exe válido.</sys:String>
+    <sys:String x:Key="S.Msg.Packed" xml:space="preserve">No reconozco el motor y parece un juego empaquetado en un solo .exe. Si es RPG Maker/NW.js empaquetado, quizá igual funcione. ¿Agregarlo de todos modos?</sys:String>
+    <sys:String x:Key="S.Msg.UnknownEngine" xml:space="preserve">No reconozco el motor (no parece NW.js ni Electron). ¿Agregarlo de todos modos?</sys:String>
+    <sys:String x:Key="S.Msg.Added" xml:space="preserve">Agregado: {0} ({1}).</sys:String>
+    <sys:String x:Key="S.Msg.SelectGame" xml:space="preserve">Selecciona un juego.</sys:String>
+    <sys:String x:Key="S.Msg.RunningNoPort" xml:space="preserve">«{0}» ya está abierto, pero sin conexión de depuración.&#10;&#10;Guarda tu partida. ¿Lo cierro y lo vuelvo a abrir con conexión?</sys:String>
+    <sys:String x:Key="S.Msg.Closing" xml:space="preserve">Cerrando el juego…</sys:String>
+    <sys:String x:Key="S.Msg.Launching" xml:space="preserve">Abriendo {0}…</sys:String>
+    <sys:String x:Key="S.Msg.NoPort" xml:space="preserve">El juego no abrió el puerto de depuración.</sys:String>
+    <sys:String x:Key="S.Msg.ConfirmRemove" xml:space="preserve">¿Quitar «{0}» de la lista? (no se borra nada del disco)</sys:String>
+    <sys:String x:Key="S.Msg.ShortcutDone" xml:space="preserve">Acceso directo creado: {0}</sys:String>
+    <sys:String x:Key="S.Msg.NotConnected" xml:space="preserve">No hay un juego conectado.</sys:String>
+    <sys:String x:Key="S.Msg.AlreadyInTable" xml:space="preserve">Ya está en la tabla.</sys:String>
+    <sys:String x:Key="S.Msg.AddedToTable" xml:space="preserve">Agregado a la tabla: {0}</sys:String>
+    <sys:String x:Key="S.Msg.Written" xml:space="preserve">Valor escrito.</sys:String>
+    <sys:String x:Key="S.Msg.WriteFail" xml:space="preserve">No se pudo escribir (¿la ruta ya no existe?).</sys:String>
+    <sys:String x:Key="S.Msg.Frozen" xml:space="preserve">Congelado.</sys:String>
+    <sys:String x:Key="S.Msg.Unfrozen" xml:space="preserve">Descongelado.</sys:String>
+    <sys:String x:Key="S.Msg.FreezeFail" xml:space="preserve">No se pudo congelar (la ruta no existe o el objeto está protegido).</sys:String>
+    <sys:String x:Key="S.Msg.BadPath" xml:space="preserve">Ruta no válida.</sys:String>
+    <sys:String x:Key="S.Msg.Exported" xml:space="preserve">Tabla exportada: {0}</sys:String>
+    <sys:String x:Key="S.Msg.Imported" xml:space="preserve">Entradas importadas: {0}.</sys:String>
+    <sys:String x:Key="S.Msg.LeNotFound" xml:space="preserve">No encontré LEProc.exe; búscalo con «Examinar…».</sys:String>
+    <sys:String x:Key="S.Nav.Party" xml:space="preserve">Grupo</sys:String>
+    <sys:String x:Key="S.Nav.Compare" xml:space="preserve">Comparar</sys:String>
+    <sys:String x:Key="S.Party.Gold" xml:space="preserve">Oro</sys:String>
+    <sys:String x:Key="S.Party.SetGold" xml:space="preserve">Aplicar oro</sys:String>
+    <sys:String x:Key="S.Party.Refresh" xml:space="preserve">Actualizar</sys:String>
+    <sys:String x:Key="S.Party.Actors" xml:space="preserve">Personajes del grupo (edita la celda: nivel, HP, MP, TP, EXP)</sys:String>
+    <sys:String x:Key="S.Party.Inventory" xml:space="preserve">Inventario (edita la cantidad)</sys:String>
+    <sys:String x:Key="S.Party.Owned" xml:space="preserve">Solo lo que tengo</sys:String>
+    <sys:String x:Key="S.Party.NotRm" xml:space="preserve">El panel de grupo es para RPG Maker (MV/MZ y XP/VX/VX Ace). En otros motores usa Variables o el Escáner.</sys:String>
+    <sys:String x:Key="S.Col.Level" xml:space="preserve">Nivel</sys:String>
+    <sys:String x:Key="S.Col.Count" xml:space="preserve">Cantidad</sys:String>
+    <sys:String x:Key="S.Col.Kind" xml:space="preserve">Tipo</sys:String>
+    <sys:String x:Key="S.Kind.item" xml:space="preserve">Objeto</sys:String>
+    <sys:String x:Key="S.Kind.weapon" xml:space="preserve">Arma</sys:String>
+    <sys:String x:Key="S.Kind.armor" xml:space="preserve">Armadura</sys:String>
+    <sys:String x:Key="S.Cmp.SnapA" xml:space="preserve">Foto A</sys:String>
+    <sys:String x:Key="S.Cmp.SnapB" xml:space="preserve">Foto B y comparar</sys:String>
+    <sys:String x:Key="S.Cmp.Hint" xml:space="preserve">Toma la foto A, haz algo en el juego (subir de nivel, ganar afecto, abrir un cofre…) y toma la foto B: verás exactamente qué valores cambiaron. Doble clic para mandarlo a la tabla.</sys:String>
+    <sys:String x:Key="S.Cmp.SnapADone" xml:space="preserve">Foto A tomada: {0:N0} valores. Ahora haz algo en el juego y toma la foto B.</sys:String>
+    <sys:String x:Key="S.Cmp.NeedA" xml:space="preserve">Primero toma la foto A.</sys:String>
+    <sys:String x:Key="S.Cmp.Done" xml:space="preserve">Cambios encontrados: {0:N0}.</sys:String>
+    <sys:String x:Key="S.Vars.ScVars" xml:space="preserve">$ variables</sys:String>
+    <sys:String x:Key="S.Vars.ScTemp" xml:space="preserve">_ temporales</sys:String>
+    <sys:String x:Key="S.Vars.RpStore" xml:space="preserve">store (partida)</sys:String>
+    <sys:String x:Key="S.Vars.RpPersistent" xml:space="preserve">persistent</sys:String>
+    <sys:String x:Key="S.Msg.ItemSet" xml:space="preserve">«{0}»: ahora tienes {1}.</sys:String>
+    <sys:String x:Key="S.Msg.GoldSet" xml:space="preserve">Oro: {0:N0}.</sys:String>
+    <sys:String x:Key="S.Msg.NoBrowser" xml:space="preserve">No encontré Edge ni Chrome para abrir el juego HTML.</sys:String>
+    <sys:String x:Key="S.Col.Active" xml:space="preserve">Activo</sys:String>
+    <sys:String x:Key="S.Table.Open" xml:space="preserve">Abrir…</sys:String>
+    <sys:String x:Key="S.Table.Save" xml:space="preserve">Guardar…</sys:String>
+    <sys:String x:Key="S.Table.NewGroup" xml:space="preserve">Nuevo grupo</sys:String>
+    <sys:String x:Key="S.Table.NewScript" xml:space="preserve">Nuevo script…</sys:String>
+    <sys:String x:Key="S.Table.EditScript" xml:space="preserve">Editar script…</sys:String>
+    <sys:String x:Key="S.Table.Rename" xml:space="preserve">Renombrar</sys:String>
+    <sys:String x:Key="S.Table.MoveTo" xml:space="preserve">Mover al grupo</sys:String>
+    <sys:String x:Key="S.Table.MoveOut" xml:space="preserve">Sacar del grupo</sys:String>
+    <sys:String x:Key="S.Table.ActivateChildren" xml:space="preserve">Activar su contenido al activar el grupo</sys:String>
+    <sys:String x:Key="S.Table.HideChildren" xml:space="preserve">Ocultar su contenido si el grupo está desactivado</sys:String>
+    <sys:String x:Key="S.Table.ScriptToggle" xml:space="preserve">script · activar/desactivar</sys:String>
+    <sys:String x:Key="S.Table.ScriptOnce" xml:space="preserve">script · un solo uso</sys:String>
+    <sys:String x:Key="S.Table.GroupName" xml:space="preserve">Grupo {0}</sys:String>
+    <sys:String x:Key="S.Con.SaveScript" xml:space="preserve">Guardar como script…</sys:String>
+    <sys:String x:Key="S.Ed.Title" xml:space="preserve">Script de la tabla de trucos</sys:String>
+    <sys:String x:Key="S.Ed.Name" xml:space="preserve">Nombre</sys:String>
+    <sys:String x:Key="S.Ed.Examples" xml:space="preserve">Ejemplos</sys:String>
+    <sys:String x:Key="S.Ed.Insert" xml:space="preserve">Insertar</sys:String>
+    <sys:String x:Key="S.Ed.Hint" xml:space="preserve">Con secciones [ENABLE] y [DISABLE] el script se activa/desactiva con la casilla (como Cheat Engine); sin secciones se ejecuta una vez al marcarlo. JavaScript en juegos web, Python en Ren'Py, Ruby en RPG Maker XP/VX/VX Ace. Los scripts activos se vuelven a aplicar al conectar o si el juego recarga. Ctrl+Enter prueba [ENABLE].</sys:String>
+    <sys:String x:Key="S.Ed.Save" xml:space="preserve">Guardar</sys:String>
+    <sys:String x:Key="S.Ed.Cancel" xml:space="preserve">Cancelar</sys:String>
+    <sys:String x:Key="S.Ed.TestOn" xml:space="preserve">Probar [ENABLE]</sys:String>
+    <sys:String x:Key="S.Ed.TestOff" xml:space="preserve">Probar [DISABLE]</sys:String>
+    <sys:String x:Key="S.Ed.Empty" xml:space="preserve">El script está vacío.</sys:String>
+    <sys:String x:Key="S.Ed.NoDisable" xml:space="preserve">Este script no tiene sección [DISABLE].</sys:String>
+    <sys:String x:Key="S.Ed.Untitled" xml:space="preserve">Script sin nombre</sys:String>
+    <sys:String x:Key="S.Dlg.WcteFilter" xml:space="preserve">Tabla de Web CT (*.wcte)|*.wcte</sys:String>
+    <sys:String x:Key="S.Dlg.WcteOpenFilter" xml:space="preserve">Tablas (*.wcte, *.wct.json)|*.wcte;*.json</sys:String>
+    <sys:String x:Key="S.Set.Wcte" xml:space="preserve">Archivos de tabla (.wcte)</sys:String>
+    <sys:String x:Key="S.Set.WcteHint" xml:space="preserve">Asocia la extensión para abrir una tabla con doble clic: Web CT te dirá para qué juego es y te ofrecerá abrirlo (o configurarlo si la ruta cambió). Solo afecta a tu usuario.</sys:String>
+    <sys:String x:Key="S.Set.WcteAssoc" xml:space="preserve">Asociar .wcte con Web CT Engine</sys:String>
+    <sys:String x:Key="S.Set.WcteType" xml:space="preserve">Tabla de trucos de Web CT Engine</sys:String>
+    <sys:String x:Key="S.Msg.Associated" xml:space="preserve">Listo: los archivos .wcte se abren con Web CT Engine.</sys:String>
+    <sys:String x:Key="S.Msg.ScriptError" xml:space="preserve">Error en «{0}»: {1}</sys:String>
+    <sys:String x:Key="S.Msg.ScriptRan" xml:space="preserve">«{0}» ejecutado. {1}</sys:String>
+    <sys:String x:Key="S.Msg.ScriptOn" xml:space="preserve">«{0}» activado.</sys:String>
+    <sys:String x:Key="S.Msg.ScriptOff" xml:space="preserve">«{0}» desactivado.</sys:String>
+    <sys:String x:Key="S.Msg.Reapplied" xml:space="preserve">El juego recargó: congelados y scripts activos reaplicados.</sys:String>
+    <sys:String x:Key="S.Msg.ConfirmRemoveGroup" xml:space="preserve">Se quitarán {0} entradas (el grupo y todo su contenido). ¿Continuar?</sys:String>
+    <sys:String x:Key="S.Msg.TableEmpty" xml:space="preserve">La tabla está vacía.</sys:String>
+    <sys:String x:Key="S.Msg.FileHasScripts" xml:space="preserve">Este archivo trae {0} script(s). Los scripts son código que se ejecuta dentro del juego y, en NW.js, con acceso a tu PC.&#10;&#10;Se cargan desactivados: si el archivo no es tuyo, revisa su código (doble clic en «Valor») antes de activarlos.</sys:String>
+    <sys:String x:Key="S.Msg.BadTableFile" xml:space="preserve">No se pudo leer la tabla: {0}</sys:String>
+    <sys:String x:Key="S.Msg.UseKnownGame" xml:space="preserve">Esta tabla es para «{0}», pero la ruta guardada ya no existe.&#10;&#10;Tienes ese juego en: {1}&#10;¿Usar ese?</sys:String>
+    <sys:String x:Key="S.Msg.ReconfigureGame" xml:space="preserve">Esta tabla es para «{0}», pero ya no está en:&#10;{1}&#10;&#10;¿Quieres indicar dónde está ahora? (Sí: elegir el .exe · No: abrir la tabla sin juego)</sys:String>
+    <sys:String x:Key="S.Msg.ConfigureGame" xml:space="preserve">Esta tabla es para «{0}» (ruta original: {1}).&#10;&#10;No lo tienes configurado. ¿Quieres elegir su .exe? (No: abrir la tabla sin juego)</sys:String>
+    <sys:String x:Key="S.Msg.ReplaceTable" xml:space="preserve">«{0}» ya tiene una tabla con {1} entradas.&#10;&#10;Sí: reemplazarla · No: combinar ambas · Cancelar: no abrir</sys:String>
+    <sys:String x:Key="S.Msg.TableOpened" xml:space="preserve">Tabla «{0}» cargada para {1} ({2} entradas, todo desactivado).</sys:String>
+    <sys:String x:Key="S.Msg.TableOpenedTemp" xml:space="preserve">Tabla «{0}» cargada sin juego ({1} entradas).</sys:String>
+    <sys:String x:Key="S.Msg.LaunchNow" xml:space="preserve">¿Abrir «{0}» ahora con conexión?</sys:String>
+    <sys:String x:Key="S.Vars.Refresh" xml:space="preserve">Refrescar</sys:String>
+</ResourceDictionary>

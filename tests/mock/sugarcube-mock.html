@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><title>Mock SugarCube</title></head><body><script>
+// SugarCube: State.variables cambia de objeto al navegar (clona el momento)
+var moment={gold:100,love:{rin:3},inventory:["key"]}, passage="Start";
+var SugarCube={version:{short:function(){return "2.37.3"}},Story:{title:"Historia de prueba"},
+  State:{get variables(){return moment}, temporary:{i:2}, get passage(){return passage}}};
+function navigate(to){ var copy={}; Object.keys(moment).forEach(function(k){copy[k]=JSON.parse(JSON.stringify(moment[k]))}); moment=copy; passage=to; }
+setInterval(function(){ navigate("Shop"); moment.gold-=1; },150);
+</script></body></html>

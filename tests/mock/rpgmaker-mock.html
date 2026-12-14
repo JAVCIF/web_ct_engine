@@ -1,0 +1,50 @@
+<!DOCTYPE html><html><head><title>Mock MZ</title></head><body><script>
+var Utils={RPGMAKER_NAME:'MZ',RPGMAKER_VERSION:'1.8.0'}; function DataManager(){} function Scene_Boot(){}
+var vars=['']; for(var i=1;i<=40;i++) vars.push(''); vars[25]='HP Yuu'; vars[11]='Max HP Yuu';
+var $dataSystem={gameTitle:'Juego Prueba',variables:vars,switches:['','Puerta','Luz'],terms:{params:['MaxHP','MaxMP','ATK','DEF','MAT','MDF','AGI','LUK']}};
+var $dataCommonEvents=[null,{id:1,name:'SyncHP',list:[{code:122}]}];
+var $dataItems=[null,{name:'Llave'},null,{name:'Poción'}]; var $dataWeapons=[null,{name:'Espada'}]; var $dataArmors=[null,{name:'Escudo'}];
+function Game_Variables(){this._data=[];}
+Game_Variables.prototype.value=function(id){return this._data[id]||0};
+Game_Variables.prototype.setValue=function(id,v){this._data[id]=v;};
+function Game_Switches(){this._data=[];}
+Game_Switches.prototype.value=function(id){return !!this._data[id]};
+Game_Switches.prototype.setValue=function(id,v){this._data[id]=v;};
+function Game_Interpreter(list){this._list=list;this._eventId=0;}
+Game_Interpreter.prototype.executeCommand=function(){ $gameVariables.setValue(25,$gameActors._data[1]._hp); };
+function Game_BattlerBase(){} Game_BattlerBase.prototype.setHp=function(v){this._hp=Math.min(v,this.mhp)};
+Game_BattlerBase.prototype.setMp=function(v){this._mp=v}; Game_BattlerBase.prototype.isActor=function(){return false};
+function Game_Battler(){} Game_Battler.prototype=Object.create(Game_BattlerBase.prototype); Game_Battler.prototype.refresh=function(){};
+function Game_Actor(n,hp,id){this._actorId=id||1;this._name=n;this._hp=hp;this._mp=41;this._tp=0;this._level=1;this._exp=0;this._paramPlus=[47,0,0,0,0,0,0,0];}
+Game_Actor.prototype=Object.create(Game_Battler.prototype);
+Object.defineProperty(Game_Actor.prototype,'hp',{get:function(){return this._hp}});
+Object.defineProperty(Game_Actor.prototype,'mp',{get:function(){return this._mp}});
+Object.defineProperty(Game_Actor.prototype,'tp',{get:function(){return this._tp}});
+Object.defineProperty(Game_Actor.prototype,'level',{get:function(){return this._level}});
+Object.defineProperty(Game_Actor.prototype,'mhp',{get:function(){return 500}});
+Object.defineProperty(Game_Actor.prototype,'mmp',{get:function(){return 80}});
+Game_Actor.prototype.actorId=function(){return this._actorId};Game_Actor.prototype.name=function(){return this._name};
+Game_Actor.prototype.currentExp=function(){return this._exp};Game_Actor.prototype.changeLevel=function(l){this._level=l};
+Game_Actor.prototype.changeExp=function(e){this._exp=e};Game_Actor.prototype.isActor=function(){return true};
+Game_Actor.prototype.setTp=function(v){this._tp=v};Game_Actor.prototype.recoverAll=function(){this._hp=this.mhp;this._mp=this.mmp};
+var $gameVariables=new Game_Variables(), $gameSwitches=new Game_Switches();
+var $gameActors={_data:[null,new Game_Actor('Yuu',151,1)],actor:function(i){return this._data[i]}};
+function Game_Party(){} Game_Party.prototype.consumeItem=function(it){this.gainItem(it,-1)};
+var $gameParty=Object.assign(new Game_Party(),{_gold:616,_items:{3:5},_weapons:{},_armors:{},inBattle:function(){return false},
+ gold:function(){return this._gold},maxGold:function(){return 99999999},gainGold:function(n){this._gold=Math.max(0,this._gold+n)},
+ members:function(){return [$gameActors._data[1]]},
+ container:function(it){return $dataItems.indexOf(it)>=0?this._items:$dataWeapons.indexOf(it)>=0?this._weapons:this._armors},
+ numItems:function(it){var c=this.container(it),id=[$dataItems,$dataWeapons,$dataArmors].map(function(d){return d.indexOf(it)}).filter(function(x){return x>0})[0];return c[id]||0},
+ gainItem:function(it,n){var c=this.container(it),id=[$dataItems,$dataWeapons,$dataArmors].map(function(d){return d.indexOf(it)}).filter(function(x){return x>0})[0];c[id]=Math.max(0,Math.min(99,(c[id]||0)+n))}});
+function Game_CharacterBase(){this._through=false;this._moveSpeed=4}
+Game_CharacterBase.prototype.setThrough=function(b){this._through=b};Game_CharacterBase.prototype.setMoveSpeed=function(v){this._moveSpeed=v};
+function Game_Player(){Game_CharacterBase.call(this)} Game_Player.prototype=Object.create(Game_CharacterBase.prototype);
+Game_Player.prototype.canEncounter=function(){return true};
+var $gamePlayer=new Game_Player();
+var $gameMap={mapId:function(){return 9},requestRefresh:function(){}};
+$gameVariables.setValue(11,158);
+var ce=new Game_Interpreter($dataCommonEvents[1].list);
+setInterval(function(){ce.executeCommand();},16);
+setInterval(function(){ $gameActors._data[1].setHp($gameActors._data[1]._hp - 1); },100);
+window.simulateLoad=function(){ var o=$gameVariables; $gameVariables=new Game_Variables(); $gameVariables._data=o._data.slice(); };
+</script></body></html>

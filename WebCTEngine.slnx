@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WebCTEngine.App/WebCTEngine.App.csproj" />
+    <Project Path="src/WebCTEngine.Core/WebCTEngine.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CoreSmoke/CoreSmoke.csproj" />
+    <Project Path="tests/RgssSmoke/RgssSmoke.csproj" />
+  </Folder>
+</Solution>

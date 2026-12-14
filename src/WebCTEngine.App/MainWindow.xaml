@@ -1,0 +1,525 @@
+<Window x:Class="WebCTEngine.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Web CT Engine"
+        Width="1180" Height="760" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Assets/app.ico">
+
+    <Window.Resources>
+        <Style x:Key="NavIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Bar" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="MinHeight" Value="32" />
+        </Style>
+        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Padding" Value="14,5" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Background" Value="#FF2F7FB5" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="CanUserAddRows" Value="False" />
+            <Setter Property="CanUserDeleteRows" Value="False" />
+            <Setter Property="HeadersVisibility" Value="Column" />
+            <Setter Property="GridLinesVisibility" Value="Horizontal" />
+            <Setter Property="SelectionMode" Value="Extended" />
+            <Setter Property="EnableRowVirtualization" Value="True" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= Barra lateral ================= -->
+        <Border Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="#33FFFFFF">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,18,0,18">
+                    <Image Source="pack://application:,,,/Assets/app.ico" Width="30" Height="30" />
+                    <TextBlock Text="Web CT Engine" FontSize="17" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" x:Name="VersionText" Margin="16,0,0,12" Opacity="0.5" FontSize="11" />
+                <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" SelectedIndex="0" Margin="6,0"
+                         SelectionChanged="Nav_SelectionChanged">
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7FC;" /><TextBlock Text="{DynamicResource S.Nav.Games}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE721;" /><TextBlock Text="{DynamicResource S.Nav.Scanner}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8FD;" /><TextBlock Text="{DynamicResource S.Nav.Table}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8F1;" /><TextBlock Text="{DynamicResource S.Nav.Vars}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE716;" /><TextBlock Text="{DynamicResource S.Nav.Party}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;" /><TextBlock Text="{DynamicResource S.Nav.Monitor}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8AB;" /><TextBlock Text="{DynamicResource S.Nav.Compare}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE756;" /><TextBlock Text="{DynamicResource S.Nav.Console}" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;" /><TextBlock Text="{DynamicResource S.Nav.Settings}" /></StackPanel></ListBoxItem>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= Contenido ================= -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Estado de conexión -->
+            <Border Grid.Row="0" Padding="20,12" BorderThickness="0,0,0,1" BorderBrush="#33FFFFFF">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="BtnQuickConnect" Content="{DynamicResource S.Conn.Find}" Click="BtnFindOpen_Click" />
+                        <Button x:Name="BtnDisconnect" Content="{DynamicResource S.Conn.Disconnect}" Click="BtnDisconnect_Click" IsEnabled="False" Margin="0" />
+                    </StackPanel>
+                    <Ellipse x:Name="ConnDot" Width="10" Height="10" Fill="#FF777777" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="ConnTitle" FontSize="15" FontWeight="SemiBold" Text="{DynamicResource S.Conn.None}" />
+                        <TextBlock x:Name="ConnSub" Opacity="0.7" FontSize="12" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Grid x:Name="Pages" Grid.Row="1" Margin="20,16">
+
+                <!-- ============ 0. Juegos ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Games}" />
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Bar}">
+                            <Button Content="{DynamicResource S.Games.Add}" Click="BtnAddGame_Click" />
+                            <Button Style="{StaticResource Primary}" Content="{DynamicResource S.Games.Launch}" Click="BtnLaunch_Click" />
+                            <Button Content="{DynamicResource S.Games.Shortcut}" Click="BtnShortcut_Click" />
+                            <Button Content="{DynamicResource S.Games.OpenFolder}" Click="BtnOpenFolder_Click" />
+                            <Button Content="{DynamicResource S.Games.Restore}" Click="BtnRestore_Click" />
+                            <Button Content="{DynamicResource S.Games.Remove}" Click="BtnRemoveGame_Click" />
+                        </StackPanel>
+
+                        <!-- Juegos abiertos con conexión -->
+                        <Border DockPanel.Dock="Bottom" Margin="0,12,0,0" Padding="12" CornerRadius="6" BorderThickness="1" BorderBrush="#33FFFFFF">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="{DynamicResource S.Games.OpenTitle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <Button Content="{DynamicResource S.Games.Scan}" Click="BtnFindOpen_Click" />
+                                    <Button Content="{DynamicResource S.Games.ConnectSel}" Click="BtnConnectOpen_Click" />
+                                </StackPanel>
+                                <ListBox x:Name="OpenGamesList" Height="72" MouseDoubleClick="BtnConnectOpen_Click" />
+                            </DockPanel>
+                        </Border>
+
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{DynamicResource S.Games.Hint}" />
+
+                        <DataGrid x:Name="GamesGrid" PreviewKeyDown="GamesGrid_PreviewKeyDown" AllowDrop="True" Drop="GamesGrid_Drop" DragOver="GamesGrid_DragOver"
+                                  SelectionMode="Single" MouseDoubleClick="GamesGrid_DoubleClick" CellEditEnding="GamesGrid_CellEditEnding">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding Name, UpdateSourceTrigger=LostFocus}" Width="2*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Name}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Kind}" IsReadOnly="True" Width="130">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Engine}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTemplateColumn Width="130">
+                                    <DataGridTemplateColumn.Header><TextBlock Text="Locale Emulator" /></DataGridTemplateColumn.Header>
+                                    <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding UseLocaleEmulator, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Binding="{Binding LastPlayedText}" IsReadOnly="True" Width="140">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.LastPlayed}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding ExePath}" IsReadOnly="True" Width="3*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Path}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </ContentControl>
+
+                <!-- ============ 1. Escáner ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Scanner}" />
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="200" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource S.Scan.Value}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox x:Name="ScanValue" Grid.Row="0" Grid.Column="1" KeyDown="ScanValue_KeyDown" />
+                            <TextBlock x:Name="ScanAndLabel" Grid.Row="0" Grid.Column="2" Text="{DynamicResource S.Scan.And}" VerticalAlignment="Center" Margin="12,0,8,0" />
+                            <TextBox x:Name="ScanValue2" Grid.Row="0" Grid.Column="3" />
+                            <StackPanel Grid.Row="0" Grid.Column="4" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="16,0,0,0">
+                                <TextBlock Text="{DynamicResource S.Scan.Type}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <ComboBox x:Name="ScanTypeBox" Width="130" SelectionChanged="ScanType_SelectionChanged" />
+                                <TextBlock Text="{DynamicResource S.Scan.Scope}" VerticalAlignment="Center" Margin="16,0,8,0" />
+                                <ComboBox x:Name="ScanScopeBox" Width="150" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="6" Orientation="Horizontal" Margin="0,10,0,0">
+                                <TextBlock Text="{DynamicResource S.Scan.Mode}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <ComboBox x:Name="ScanModeBox" Width="220" SelectionChanged="ScanMode_SelectionChanged" Margin="0,0,16,0" />
+                                <Button x:Name="BtnFirstScan" Style="{StaticResource Primary}" Content="{DynamicResource S.Scan.First}" Click="BtnFirstScan_Click" />
+                                <Button x:Name="BtnNextScan" Content="{DynamicResource S.Scan.Next}" Click="BtnNextScan_Click" IsEnabled="False" />
+                                <Button x:Name="BtnResetScan" Content="{DynamicResource S.Scan.Reset}" Click="BtnResetScan_Click" IsEnabled="False" />
+                                <CheckBox x:Name="ScanRounded" Content="{DynamicResource S.Scan.Rounded}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Left" Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddResults_Click" />
+                            <TextBlock x:Name="ScanStatus" Style="{StaticResource Hint}" Margin="8,0,0,0" />
+                        </DockPanel>
+
+                        <DataGrid x:Name="ResultsGrid" IsReadOnly="True" MouseDoubleClick="ResultsGrid_DoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding Label}" Width="2*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Desc}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Value}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Value}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Previous}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Previous}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding PathText}" Width="3*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Path}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </ContentControl>
+
+                <!-- ============ 2. Tabla de trucos ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Table}" />
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="{DynamicResource S.Table.Open}" Click="BtnOpenTable_Click" />
+                                <Button Content="{DynamicResource S.Table.Save}" Click="BtnSaveTable_Click" />
+                                <Button Content="{DynamicResource S.Table.Import}" Click="BtnImportTable_Click" Margin="0" />
+                            </StackPanel>
+                            <WrapPanel>
+                                <Button Content="{DynamicResource S.Table.NewGroup}" Click="BtnNewGroup_Click" />
+                                <Button Style="{StaticResource Primary}" Content="{DynamicResource S.Table.NewScript}" Click="BtnNewScript_Click" />
+                                <Button Content="{DynamicResource S.Table.Remove}" Click="BtnRemoveCheat_Click" />
+                                <Button Content="{DynamicResource S.Table.UnfreezeAll}" Click="BtnUnfreezeAll_Click" />
+                            </WrapPanel>
+                        </DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBox x:Name="ManualPath" Width="320" Margin="0,0,8,0" ToolTip="{DynamicResource S.Table.ManualTip}" KeyDown="ManualPath_KeyDown" />
+                            <Button Content="{DynamicResource S.Table.AddPath}" Click="BtnAddPath_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{DynamicResource S.Table.Hint}" />
+                        <DataGrid x:Name="CheatGrid" PreviewKeyDown="CheatGrid_PreviewKeyDown" BeginningEdit="CheatGrid_BeginningEdit"
+                                  CellEditEnding="Grid_CellEditEnding" MouseDoubleClick="CheatGrid_DoubleClick" ContextMenuOpening="CheatGrid_ContextMenuOpening">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="80">
+                                    <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource S.Col.Active}" /></DataGridTemplateColumn.Header>
+                                    <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Frozen, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn x:Name="CheatDescColumn" Width="2*">
+                                    <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource S.Col.Desc}" /></DataGridTemplateColumn.Header>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="{Binding Indent}">
+                                                <TextBlock Text="{Binding Arrow}" Width="16" Cursor="Hand" FontSize="13" MouseLeftButtonDown="GroupArrow_MouseDown" />
+                                                <TextBlock Text="{Binding Icon}" Margin="0,0,6,0" />
+                                                <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <TextBox Text="{Binding Description, UpdateSourceTrigger=LostFocus}" Margin="{Binding Indent}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn x:Name="CheatValueColumn" Binding="{Binding Value}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Value}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding PathText}" IsReadOnly="True" Width="3*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Path}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </ContentControl>
+
+                <!-- ============ 3. Variables ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Vars}" />
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Bar}">
+                            <ComboBox x:Name="VarKind" Width="170" Margin="0,0,8,0" SelectionChanged="VarKind_SelectionChanged" />
+                            <Button Content="{DynamicResource S.Vars.Refresh}" Click="BtnVarsRefresh_Click" Margin="0,0,12,0" />
+                            <TextBlock Text="{DynamicResource S.Vars.Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox x:Name="VarFilter" Width="240" TextChanged="VarFilter_TextChanged" Margin="0,0,12,0" />
+                            <CheckBox x:Name="VarNonZero" Content="{DynamicResource S.Vars.NonZero}" VerticalAlignment="Center" Click="VarNonZero_Click" Margin="0,0,12,0" />
+                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddVars_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="VarsEmpty" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" />
+                        <DataGrid x:Name="VarsGrid" BeginningEdit="Grid_BeginningEdit" CellEditEnding="Grid_CellEditEnding">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="ID" Binding="{Binding Id}" IsReadOnly="True" Width="70" />
+                                <DataGridTextColumn Binding="{Binding Name}" IsReadOnly="True" Width="2*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Name}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Value}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Value}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTemplateColumn Width="90">
+                                    <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource S.Col.Freeze}" /></DataGridTemplateColumn.Header>
+                                    <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Frozen, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </ContentControl>
+
+                <!-- ============ 4. Grupo (RPG Maker) ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Party}" />
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Bar}">
+                            <TextBlock Text="{DynamicResource S.Party.Gold}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox x:Name="PartyGold" Width="160" Margin="0,0,8,0" KeyDown="PartyGold_KeyDown" />
+                            <Button Style="{StaticResource Primary}" Content="{DynamicResource S.Party.SetGold}" Click="BtnSetGold_Click" />
+                            <Button Content="{DynamicResource S.Party.Refresh}" Click="BtnPartyRefresh_Click" />
+                            <TextBlock x:Name="PartyMsg" Style="{StaticResource Hint}" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource S.Party.Actors}" FontWeight="SemiBold" Margin="0,4,0,6" />
+                        <DataGrid x:Name="ActorsGrid" DockPanel.Dock="Top" Height="180" SelectionMode="Single" BeginningEdit="Grid_BeginningEdit" CellEditEnding="Grid_CellEditEnding">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding Name}" Width="2*" IsReadOnly="True">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Name}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Level}" Width="80">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Level}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Hp}" Width="90">
+                                    <DataGridTextColumn.Header><TextBlock Text="HP" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Mhp}" Width="90" IsReadOnly="True">
+                                    <DataGridTextColumn.Header><TextBlock Text="Max HP" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Mp}" Width="90">
+                                    <DataGridTextColumn.Header><TextBlock Text="MP" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Mmp}" Width="90" IsReadOnly="True">
+                                    <DataGridTextColumn.Header><TextBlock Text="Max MP" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Tp}" Width="70">
+                                    <DataGridTextColumn.Header><TextBlock Text="TP" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Exp}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="EXP" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,14,0,8">
+                            <TextBlock Text="{DynamicResource S.Party.Inventory}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0" />
+                            <TextBlock Text="{DynamicResource S.Vars.Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox x:Name="InvFilter" Width="220" TextChanged="InvFilter_Changed" Margin="0,0,12,0" />
+                            <CheckBox x:Name="InvOwned" Content="{DynamicResource S.Party.Owned}" VerticalAlignment="Center" Click="InvFilter_Changed" />
+                        </StackPanel>
+                        <DataGrid x:Name="InvGrid" BeginningEdit="Grid_BeginningEdit" CellEditEnding="Grid_CellEditEnding">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding KindText}" Width="110" IsReadOnly="True">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Kind}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Id}" Width="70" IsReadOnly="True">
+                                    <DataGridTextColumn.Header><TextBlock Text="ID" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Name}" Width="3*" IsReadOnly="True">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Name}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Count}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Count}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </ContentControl>
+
+                <!-- ============ 5. Monitor ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Monitor}" />
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Bar}">
+                            <CheckBox x:Name="WatchOn" Content="{DynamicResource S.Mon.Record}" VerticalAlignment="Center" Click="WatchOn_Click" Margin="0,0,16,0" />
+                            <CheckBox x:Name="OnlyBlocked" Content="{DynamicResource S.Mon.OnlyBlocked}" VerticalAlignment="Center" Click="LogFilter_Changed" Margin="0,0,16,0" />
+                            <TextBlock Text="{DynamicResource S.Vars.Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox x:Name="LogFilter" Width="220" TextChanged="LogFilter_Changed" Margin="0,0,12,0" />
+                            <Button Content="{DynamicResource S.Mon.Clear}" Click="BtnClearLog_Click" />
+                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddLog_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{DynamicResource S.Mon.Hint}" />
+                        <DataGrid x:Name="LogGrid" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding TimeText}" Width="90">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Time}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Label}" Width="2*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Desc}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Old}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Before}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding New}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.After}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="×" Binding="{Binding Count}" Width="60" />
+                                <DataGridTextColumn Binding="{Binding Source}" Width="2*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Source}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding BlockedText}" Width="90">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Blocked}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </ContentControl>
+
+                <!-- ============ 6. Comparar ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Compare}" />
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Bar}">
+                            <Button Content="{DynamicResource S.Cmp.SnapA}" Click="BtnSnapA_Click" />
+                            <Button Style="{StaticResource Primary}" Content="{DynamicResource S.Cmp.SnapB}" Click="BtnSnapB_Click" />
+                            <TextBlock Text="{DynamicResource S.Vars.Filter}" VerticalAlignment="Center" Margin="8,0,8,0" />
+                            <TextBox x:Name="CmpFilter" Width="220" TextChanged="CmpFilter_Changed" Margin="0,0,12,0" />
+                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddCmp_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="CmpStatus" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" />
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{DynamicResource S.Cmp.Hint}" />
+                        <DataGrid x:Name="CmpGrid" IsReadOnly="True" MouseDoubleClick="CmpGrid_DoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding Label}" Width="2*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Desc}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding A}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="A" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding B}" Width="*">
+                                    <DataGridTextColumn.Header><TextBlock Text="B" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding PathText}" Width="3*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Path}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </ContentControl>
+
+                <!-- ============ 7. Consola ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="2*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="3*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Console}" />
+                        <TextBox x:Name="ConsoleInput" Grid.Row="1" AcceptsReturn="True" AcceptsTab="True" FontFamily="Cascadia Mono, Consolas"
+                                 VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto"
+                                 PreviewKeyDown="ConsoleInput_PreviewKeyDown" VerticalContentAlignment="Top" />
+                        <StackPanel Grid.Row="2" Margin="0,10">
+                            <WrapPanel>
+                                <Button Style="{StaticResource Primary}" Content="{DynamicResource S.Con.Run}" Click="BtnRun_Click" />
+                                <Button Content="{DynamicResource S.Con.SaveScript}" Click="BtnConsoleSaveScript_Click" />
+                                <TextBlock Text="{DynamicResource S.Ed.Examples}" VerticalAlignment="Center" Margin="12,0,8,0" />
+                                <ComboBox x:Name="ConsoleTemplates" Width="300" Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource S.Ed.Insert}" Click="BtnConsoleInsert_Click" />
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{DynamicResource S.Con.Hint}" />
+                        </StackPanel>
+                        <TextBox x:Name="ConsoleOutput" Grid.Row="3" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" VerticalContentAlignment="Top" />
+                    </Grid>
+                </ContentControl>
+
+                <!-- ============ 8. Ajustes ============ -->
+                <ContentControl Focusable="False" IsTabStop="False">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                            <TextBlock Style="{StaticResource PageTitle}" Text="{DynamicResource S.Nav.Settings}" />
+
+                            <TextBlock Text="{DynamicResource S.Set.Lang}" FontWeight="SemiBold" Margin="0,4,0,6" />
+                            <ComboBox x:Name="LangBox" Width="200" HorizontalAlignment="Left" SelectionChanged="LangBox_SelectionChanged">
+                                <ComboBoxItem Content="Español" Tag="es" />
+                                <ComboBoxItem Content="English" Tag="en" />
+                            </ComboBox>
+
+                            <TextBlock Text="Locale Emulator (LEProc.exe)" FontWeight="SemiBold" Margin="0,20,0,6" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="{DynamicResource S.Set.Detect}" Click="BtnDetectLe_Click" Margin="8,0,0,0" />
+                                <Button DockPanel.Dock="Right" Content="{DynamicResource S.Set.Browse}" Click="BtnBrowseLe_Click" Margin="8,0,0,0" />
+                                <TextBox x:Name="LePath" LostFocus="Settings_LostFocus" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="{DynamicResource S.Set.LeHint}" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Top">
+                                    <TextBlock Text="{DynamicResource S.Set.Port}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <TextBox x:Name="BasePort" Width="120" LostFocus="Settings_LostFocus" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" MaxWidth="320" Text="{DynamicResource S.Set.PortHint}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource S.Set.Refresh}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <TextBox x:Name="RefreshMs" Width="120" LostFocus="Settings_LostFocus" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock Text="{DynamicResource S.Set.Wcte}" FontWeight="SemiBold" Margin="0,24,0,6" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{DynamicResource S.Set.WcteHint}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="{DynamicResource S.Set.WcteAssoc}" Click="BtnAssociate_Click" />
+                            </StackPanel>
+
+                            <TextBlock Text="{DynamicResource S.Set.About}" FontWeight="SemiBold" Margin="0,24,0,6" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{DynamicResource S.Set.AboutText}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </ContentControl>
+            </Grid>
+
+            <!-- Barra de estado -->
+            <Border Grid.Row="2" Padding="20,6" BorderThickness="0,1,0,0" BorderBrush="#33FFFFFF">
+                <TextBlock x:Name="StatusText" Opacity="0.75" FontSize="12" TextTrimming="CharacterEllipsis" />
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
