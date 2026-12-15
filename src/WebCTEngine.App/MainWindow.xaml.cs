@@ -1838,6 +1838,18 @@ public partial class MainWindow : Window
     {
         if (!IsDeleteOnRow(e) || _editing || CheatGrid.SelectedItems.Count == 0) return;
         e.Handled = true;
+        // Supr sobre la celda Valor borra el número para escribir otro (como en Excel), no quita la fila
+        if (CheatGrid.CurrentColumn == CheatValueColumn && CheatGrid.CurrentItem is CheatRow { IsValue: true })
+        {
+            CheatGrid.BeginEdit();
+            Dispatcher.BeginInvoke(() => { if (Keyboard.FocusedElement is TextBox tb) tb.Clear(); },
+                                   System.Windows.Threading.DispatcherPriority.Input);
+            return;
+        }
+        int n = CheatGrid.SelectedItems.Count;
+        string what = n == 1 && CheatGrid.SelectedItem is CheatRow one ? "«" + one.Description + "»" : n.ToString();
+        if (MessageBox.Show(this, Loc.F("S.Msg.ConfirmRemoveRows", what), "Web CT Engine",
+                            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         BtnRemoveCheat_Click(sender, e);
     }
 

@@ -224,6 +224,7 @@
     <sys:String x:Key="S.Msg.AddTableToConnected" xml:space="preserve">La tabla «{0}» no indica de qué juego es.&#10;&#10;¿Agregarla a la tabla de «{1}», el juego conectado?</sys:String>
     <sys:String x:Key="S.Scan.BadValue" xml:space="preserve">El valor {0} está vacío o no es válido (los decimales pueden llevar coma o punto: 12,5 o 12.5).</sys:String>
     <sys:String x:Key="S.Msg.ReconnectOther" xml:space="preserve">«{0}» ocupó el puerto {1}: no es el juego anterior, así que no se reconectó ni se aplicó la tabla de «{2}».</sys:String>
+    <sys:String x:Key="S.Msg.ConfirmRemoveRows" xml:space="preserve">¿Quitar {0} de la tabla de trucos?</sys:String>
     <sys:String x:Key="S.Msg.LaunchNow" xml:space="preserve">¿Abrir «{0}» ahora con conexión?</sys:String>
     <sys:String x:Key="S.Vars.Refresh" xml:space="preserve">Refrescar</sys:String>
 </ResourceDictionary>

@@ -224,6 +224,7 @@
     <sys:String x:Key="S.Msg.AddTableToConnected" xml:space="preserve">Table “{0}” doesn’t say which game it belongs to.&#10;&#10;Add it to the table of “{1}”, the connected game?</sys:String>
     <sys:String x:Key="S.Scan.BadValue" xml:space="preserve">Value {0} is empty or invalid (decimals can use a comma or a dot: 12,5 or 12.5).</sys:String>
     <sys:String x:Key="S.Msg.ReconnectOther" xml:space="preserve">“{0}” took port {1}: it isn’t the previous game, so Web CT didn’t reconnect or apply the table of “{2}”.</sys:String>
+    <sys:String x:Key="S.Msg.ConfirmRemoveRows" xml:space="preserve">Remove {0} from the cheat table?</sys:String>
     <sys:String x:Key="S.Msg.LaunchNow" xml:space="preserve">Launch “{0}” now with the connection?</sys:String>
     <sys:String x:Key="S.Vars.Refresh" xml:space="preserve">Refresh</sys:String>
 </ResourceDictionary>
