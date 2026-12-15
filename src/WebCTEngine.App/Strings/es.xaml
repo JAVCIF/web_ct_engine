@@ -225,6 +225,49 @@
     <sys:String x:Key="S.Scan.BadValue" xml:space="preserve">El valor {0} está vacío o no es válido (los decimales pueden llevar coma o punto: 12,5 o 12.5).</sys:String>
     <sys:String x:Key="S.Msg.ReconnectOther" xml:space="preserve">«{0}» ocupó el puerto {1}: no es el juego anterior, así que no se reconectó ni se aplicó la tabla de «{2}».</sys:String>
     <sys:String x:Key="S.Msg.ConfirmRemoveRows" xml:space="preserve">¿Quitar {0} de la tabla de trucos?</sys:String>
-    <sys:String x:Key="S.Msg.LaunchNow" xml:space="preserve">¿Abrir «{0}» ahora con conexión?</sys:String>
+    <sys:String x:Key="S.Scan.Progress" xml:space="preserve">Buscando… {0:N0} valores revisados · {1:N0} coinciden</sys:String>
+    <sys:String x:Key="S.Scan.ProgressNext" xml:space="preserve">Filtrando… {0:N0} de {1:N0} · {2:N0} siguen</sys:String>
+    <sys:String x:Key="S.Msg.RestoredDeferred" xml:space="preserve">Game.ini restaurado. WebCT_Scripts.dat se borrará cuando cierres el juego (en XP/VX, F12 todavía lo usa).</sys:String>
+    <sys:String x:Key="S.Send.Table" xml:space="preserve">Agregar a la tabla de trucos</sys:String>
+    <sys:String x:Key="S.Send.Monitor" xml:space="preserve">Vigilar en el Monitor</sys:String>
+    <sys:String x:Key="S.Send.Compare" xml:space="preserve">Llevar al Comparador</sys:String>
+    <sys:String x:Key="S.Msg.SentToMonitor" xml:space="preserve">El Monitor vigila {0} ruta(s) nueva(s).</sys:String>
+    <sys:String x:Key="S.Msg.SentToCompare" xml:space="preserve">Enviadas al Comparador: {0}. Toma la foto A, haz algo en el juego y toma la B.</sys:String>
+    <sys:String x:Key="S.Mon.OnlyWatched" xml:space="preserve">Solo vigiladas</sys:String>
+    <sys:String x:Key="S.Mon.WatchInfo" xml:space="preserve">+{0} rutas vigiladas</sys:String>
+    <sys:String x:Key="S.Mon.ClearWatch" xml:space="preserve">Dejar de vigilar</sys:String>
+    <sys:String x:Key="S.Cmp.OnlySent" xml:space="preserve">Solo las enviadas</sys:String>
+    <sys:String x:Key="S.Cmp.SentInfo" xml:space="preserve">Enviadas: {0}</sys:String>
+    <sys:String x:Key="S.Cmp.ClearSent" xml:space="preserve">Quitar enviadas</sys:String>
+    <sys:String x:Key="S.Cmp.SentDone" xml:space="preserve">Cambiaron entre A y B: {0} de {1} enviadas.</sys:String>
+    <sys:String x:Key="S.Col.Meaning" xml:space="preserve">Significado</sys:String>
+    <sys:String x:Key="S.Names.MeaningTip" xml:space="preserve">Escribe aquí lo que hace la variable: se guarda para este juego y en la .wcte. En cursiva: traducción o glosa automática.</sys:String>
+    <sys:String x:Key="S.Names.Translate" xml:space="preserve">Traducir nombres</sys:String>
+    <sys:String x:Key="S.Names.Usage" xml:space="preserve">Dónde se usa</sys:String>
+    <sys:String x:Key="S.Names.UsagePick" xml:space="preserve">Selecciona una variable o interruptor para ver qué eventos la cambian o la comprueban, con el diálogo de alrededor.</sys:String>
+    <sys:String x:Key="S.Names.UsageRmOnly" xml:space="preserve">Disponible en RPG Maker (MV/MZ y XP/VX/VX Ace) con el juego conectado.</sys:String>
+    <sys:String x:Key="S.Names.UsageLoading" xml:space="preserve">Buscando en eventos comunes, tropas y mapas…</sys:String>
+    <sys:String x:Key="S.Names.UsageNone" xml:space="preserve">No aparece en ningún evento ({0} mapas revisados). Puede usarse desde un plugin o script.</sys:String>
+    <sys:String x:Key="S.Names.UsageCount" xml:space="preserve">Usos: {0} ({1} mapas revisados).</sys:String>
+    <sys:String x:Key="S.Names.Line" xml:space="preserve">línea {0}</sys:String>
+    <sys:String x:Key="S.Names.NothingToTranslate" xml:space="preserve">No hay variables cargadas para traducir.</sys:String>
+    <sys:String x:Key="S.Names.EnableFirst" xml:space="preserve">La traducción en línea está desactivada.&#10;&#10;¿Ir a Ajustes para elegir Google o DeepL?</sys:String>
+    <sys:String x:Key="S.Names.NeedKey" xml:space="preserve">Pon tu clave de API de DeepL en Ajustes.</sys:String>
+    <sys:String x:Key="S.Names.AllCached" xml:space="preserve">Todos los nombres de esta lista ya están traducidos.</sys:String>
+    <sys:String x:Key="S.Names.Confirm" xml:space="preserve">Se enviarán {0} nombres de variables a {1} para traducirlos.&#10;&#10;Solo se envían los nombres (nada de valores ni datos del juego) y la traducción se guarda para no volver a enviarlos.&#10;&#10;¿Continuar?</sys:String>
+    <sys:String x:Key="S.Names.Translating" xml:space="preserve">Traduciendo {0} nombres con {1}…</sys:String>
+    <sys:String x:Key="S.Names.Translated" xml:space="preserve">Traducidos con {1}: {0} nombres.</sys:String>
+    <sys:String x:Key="S.Names.TranslateFail" xml:space="preserve">No se pudo traducir con {0}: {1}</sys:String>
+    <sys:String x:Key="S.Set.Translator" xml:space="preserve">Traducción de nombres de variables (opcional)</sys:String>
+    <sys:String x:Key="S.Set.TrOff" xml:space="preserve">Desactivada</sys:String>
+    <sys:String x:Key="S.Set.TrGoogle" xml:space="preserve">Google (sin clave)</sys:String>
+    <sys:String x:Key="S.Set.TrDeepL" xml:space="preserve">DeepL (con clave)</sys:String>
+    <sys:String x:Key="S.Set.DeepLKey" xml:space="preserve">Clave DeepL</sys:String>
+    <sys:String x:Key="S.Set.TrHint" xml:space="preserve">Solo se usa al pulsar «Traducir nombres» en Variables y siempre pregunta antes. Se envían únicamente los nombres de variables e interruptores, nunca valores ni datos del juego. Google no pide clave pero no es un servicio oficial y puede dejar de funcionar; DeepL necesita una clave de API (la gratuita termina en «:fx»). Sin esto, Web CT usa un glosario sin conexión.</sys:String>
+    <sys:String x:Key="S.Set.AutoRestore" xml:space="preserve">Restaurar los juegos automáticamente</sys:String>
+    <sys:String x:Key="S.Set.AutoRestoreHint" xml:space="preserve">NW.js (RPG Maker MV/MZ, Tyrano…): package.json vuelve a su estado original en cuanto el juego abre el puerto. Ren'Py y RPG Maker XP/VX/VX Ace: el puente se quita al cerrar el juego. Así, si luego abres el juego sin Web CT, no queda ningún puerto abierto. Al abrirlo desde Web CT se vuelve a preparar solo.</sys:String>
+    <sys:String x:Key="S.Cmp.Progress" xml:space="preserve">Tomando la foto… {0:N0} valores</sys:String>
+    <sys:String x:Key="S.Msg.LaunchNow" xml:space="preserve">¿Abrir «{0}» ahora con conexión?&#10;&#10;{1}&#10;Motor: {2}</sys:String>
+    <sys:String x:Key="S.Msg.WcteUnknownExe" xml:space="preserve">La tabla apunta a este programa, que no se reconoce como un juego compatible:&#10;&#10;{0}&#10;&#10;Si no sabes qué es, no lo agregues: la tabla se abrirá igual, sin juego asociado.&#10;&#10;¿Agregarlo a la lista de juegos?</sys:String>
     <sys:String x:Key="S.Vars.Refresh" xml:space="preserve">Refrescar</sys:String>
 </ResourceDictionary>

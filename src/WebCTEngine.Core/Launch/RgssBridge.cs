@@ -99,9 +99,51 @@ public static class RgssBridge
         SetScriptsLine(ini, DatName);
     }
 
-    /// <summary>Quita el puente: "Scripts=" vuelve a su valor original y se borra el .dat.</summary>
+    /// <summary>
+    /// true si el último Remove dejó WebCT_Scripts.dat porque el juego seguía abierto
+    /// (en XP/VX, F12 vuelve a cargar los scripts desde ese archivo: borrarlo rompería el reinicio).
+    /// </summary>
+    public static bool LastRemoveDeferred { get; private set; }
+
+    /// <summary>¿Hay un proceso del juego abierto? Ante la duda (sin acceso a la ruta) se asume que sí.</summary>
+    public static bool IsRunning(string exePath)
+    {
+        string full = Path.GetFullPath(exePath);
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(full)))
+        {
+            using (p)
+            {
+                try
+                {
+                    var f = p.MainModule?.FileName;
+                    if (f is null || string.Equals(Path.GetFullPath(f), full, StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                catch { return true; }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Borra un WebCT_Scripts.dat que quedó pendiente (Game.ini ya no lo usa y el juego está cerrado).</summary>
+    public static bool CleanupStale(string exePath)
+    {
+        try
+        {
+            string ini = IniPath(exePath), root = Path.GetDirectoryName(ini)!, dat = Path.Combine(root, DatName);
+            if (!File.Exists(dat) || File.Exists(ini + BackupSuffix) || !File.Exists(ini)) return false;
+            var cur = IniValue(Encoding.Latin1.GetString(File.ReadAllBytes(ini)), "Scripts")?.Trim();
+            if (string.Equals(cur, DatName, StringComparison.OrdinalIgnoreCase) || IsRunning(exePath)) return false;
+            File.Delete(dat);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Quita el puente: "Scripts=" vuelve a su valor original y se borra el .dat
+    /// (si el juego sigue abierto, el .dat se deja y se borra más tarde: ver LastRemoveDeferred).</summary>
     public static bool Remove(string exePath)
     {
+        LastRemoveDeferred = false;
         string ini = IniPath(exePath), root = Path.GetDirectoryName(ini)!, bak = ini + BackupSuffix;
         bool any = false;
         if (File.Exists(bak))
@@ -116,7 +158,12 @@ public static class RgssBridge
             any = true;
         }
         var dat = Path.Combine(root, DatName);
-        if (File.Exists(dat)) { File.Delete(dat); any = true; }
+        if (File.Exists(dat))
+        {
+            if (IsRunning(exePath)) LastRemoveDeferred = true;   // el juego lo puede necesitar al pulsar F12
+            else File.Delete(dat);
+            any = true;
+        }
         return any;
     }
 

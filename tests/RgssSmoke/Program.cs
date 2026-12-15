@@ -32,16 +32,34 @@ _ = Task.Run(async () => { var e = await game.StandardError.ReadToEndAsync(); if
 string? probe = null;
 for (int i = 0; i < 40 && probe is null; i++) { await Task.Delay(250); probe = await GameLauncher.ProbeAnyAsync(port); }
 Check(probe == "bridge", "el puente responde: " + probe);
-// Sin la clave, el puente no contesta nada
+// Sin autenticarse: el saludo solo trae el reto (nada del juego) y lo demás no recibe respuesta
 using (var raw = new System.Net.Sockets.TcpClient())
 {
     await raw.ConnectAsync("127.0.0.1", port);
     var st = raw.GetStream();
-    await st.WriteAsync(Encoding.ASCII.GetBytes("{\"id\":1,\"m\":\"hello\",\"a\":[]}\n{\"id\":2,\"k\":\"" + new string('0', 64) + "\",\"m\":\"eval\",\"a\":[\"1+1\"]}\n"));
-    var buf = new byte[256];
-    var readTask = st.ReadAsync(buf).AsTask();
-    bool answered = await Task.WhenAny(readTask, Task.Delay(1500)) == readTask && readTask.Result > 0;
-    Check(!answered, "sin clave (o con clave falsa) el puente no responde");
+    var rdr = new StreamReader(st);
+    Task<string?>? pending = null;   // una lectura que quedó sin respuesta se reutiliza en la siguiente pregunta
+    async Task<string?> Ask(string line)
+    {
+        await st.WriteAsync(Encoding.ASCII.GetBytes(line + "\n"));
+        pending ??= rdr.ReadLineAsync();
+        if (await Task.WhenAny(pending, Task.Delay(1500)) != pending) return null;
+        var r = pending.Result;
+        pending = null;
+        return r;
+    }
+    var hello = await Ask("{\"id\":1,\"m\":\"hello\",\"a\":[]}");
+    Check(hello is not null && hello.Contains("\"nonce\"") && !hello.Contains("\"title\"") && !hello.Contains("\"dir\""),
+          "saludo sin autenticar: solo el reto, sin título ni carpeta");
+    Check(await Ask("{\"id\":2,\"m\":\"eval\",\"a\":[\"1+1\"]}") is null, "sin autenticar, eval no recibe respuesta");
+    var bad = await Ask("{\"id\":3,\"m\":\"auth\",\"a\":[\"" + new string('0', 64) + "\"]}");
+    Check(bad is not null && bad.Contains("\"ok\":false"), "respuesta falsa al reto: rechazada");
+    // Respuesta calculada para OTRO puerto (como haría un programa que reenvía el reto): rechazada
+    string nonce = System.Text.Json.JsonDocument.Parse(hello!).RootElement.GetProperty("r").GetProperty("nonce").GetString()!;
+    var relay = await Ask("{\"id\":4,\"m\":\"auth\",\"a\":[\"" + WebCTEngine.Core.RenPy.RenPyClient.Mac(nonce, port + 1) + "\"]}");
+    Check(relay is not null && relay.Contains("\"ok\":false"), "respuesta para otro puerto: rechazada");
+    var good = await Ask("{\"id\":5,\"m\":\"auth\",\"a\":[\"" + WebCTEngine.Core.RenPy.RenPyClient.Mac(nonce, port) + "\"]}");
+    Check(good is not null && good.Contains("\"ok\":true"), "respuesta correcta al reto: autorizada");
 }
 var open = await GameLauncher.ScanOpenGamesAsync(port, 1);
 Check(open.Count == 1 && open[0].Browser == "RPG Maker (RGSS)", "aparece en juegos abiertos: " + string.Join(",", open.Select(o => o.Browser + " " + o.Title)));

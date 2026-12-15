@@ -1,0 +1,33 @@
+# Pruebas sin interfaz en cada push y pull request: núcleo + agente JS (Chrome), Ren'Py (Python) y RGSS (Ruby).
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compilar todo (la app WPF también, para Windows)
+        run: dotnet build WebCTEngine.slnx -c Release -p:EnableWindowsTargeting=true
+
+      - name: Pruebas
+        run: tests/run_all.sh

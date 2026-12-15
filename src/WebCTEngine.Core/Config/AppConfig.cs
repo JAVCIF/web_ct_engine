@@ -46,6 +46,12 @@ public sealed class GameEntry
     public bool UseLocaleEmulator { get; set; }
     public DateTime LastPlayed { get; set; }
     public List<CheatEntry> Table { get; set; } = [];
+    /// <summary>Rutas extra que el Monitor vigila (además de las de la tabla).</summary>
+    public List<string> WatchPaths { get; set; } = [];
+    /// <summary>Nombres que el usuario le puso a variables/interruptores ("var:25" → "HP de Yuu").</summary>
+    public Dictionary<string, string> VarNames { get; set; } = [];
+    /// <summary>Traducciones en línea ya hechas ("es|好感度" → "afecto"), para no volver a enviarlas.</summary>
+    public Dictionary<string, string> NameCache { get; set; } = [];
 }
 
 public sealed class AppSettings
@@ -54,6 +60,11 @@ public sealed class AppSettings
     public string LeProcPath { get; set; } = "";
     public int BasePort { get; set; } = 9222;
     public int RefreshMs { get; set; } = 500;
+    /// <summary>Deshacer solo los cambios al juego (ver GameLauncher.AutoRestore).</summary>
+    public bool AutoRestore { get; set; } = true;
+    /// <summary>"" (desactivada), "google" o "deepl": traducción en línea de nombres de variables.</summary>
+    public string Translator { get; set; } = "";
+    public string DeepLKey { get; set; } = "";
     public List<GameEntry> Games { get; set; } = [];
     public double WindowWidth { get; set; } = 1180;
     public double WindowHeight { get; set; } = 760;

@@ -232,6 +232,35 @@ public sealed class ScanSummary
     [JsonPropertyName("error")] public string? Error { get; set; }
 }
 
+/// <summary>Avance de un escaneo por partes.</summary>
+public sealed class ScanProgress
+{
+    [JsonPropertyName("done")] public bool Done { get; set; }
+    [JsonPropertyName("scanned")] public int Scanned { get; set; }
+    [JsonPropertyName("total")] public int? Total { get; set; }
+    [JsonPropertyName("found")] public int Found { get; set; }
+    [JsonPropertyName("error")] public string? Error { get; set; }
+    [JsonPropertyName("result")] public ScanSummary? Result { get; set; }
+    [JsonPropertyName("snap")] public SnapshotInfo? Snap { get; set; }
+}
+
+/// <summary>Dónde se usa una variable o interruptor (RPG Maker).</summary>
+public sealed class VarUsage
+{
+    [JsonPropertyName("supported")] public bool Supported { get; set; }
+    [JsonPropertyName("total")] public int Total { get; set; }
+    [JsonPropertyName("maps")] public int Maps { get; set; }
+    [JsonPropertyName("rows")] public List<VarUsageRow> Rows { get; set; } = [];
+}
+
+public sealed class VarUsageRow
+{
+    [JsonPropertyName("where")] public string Where { get; set; } = "";
+    [JsonPropertyName("line")] public int Line { get; set; }
+    [JsonPropertyName("what")] public string What { get; set; } = "";
+    [JsonPropertyName("text")] public List<string> Text { get; set; } = [];
+}
+
 public sealed class ScanRow
 {
     [JsonPropertyName("i")] public int Index { get; set; }
@@ -305,6 +334,9 @@ public sealed class GameSession : IAsyncDisposable
     private readonly RenPyClient? _rp;         // puentes por TCP: Ren'Py (webct_bridge.py) y RGSS (webct_bridge.rb)
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, string?> _frozen = new();   // ruta → valor JSON
+
+    /// <summary>Identidad de una ruta según el motor (ver GamePath.CanonicalJs).</summary>
+    public string PathKey(GamePath p) => FrozenKey(p);
 
     /// <summary>Clave de un congelado según el motor (ver GamePath.CanonicalJs).</summary>
     private string FrozenKey(GamePath p) => _cdp is not null ? GamePath.CanonicalJs(p.Json) : GamePath.Normalize(p.Json);
@@ -496,13 +528,54 @@ public sealed class GameSession : IAsyncDisposable
         ["caseSensitive"] = a.CaseSensitive
     };
 
-    public async Task<ScanSummary> FirstScanAsync(ScanArgs a, CancellationToken ct = default) =>
-        await CallAsync<ScanSummary>("firstScan", [ToAgentArgs(a)], ScanTimeout, ct).ConfigureAwait(false) ?? new();
+    public Task<ScanSummary> FirstScanAsync(ScanArgs a, IProgress<ScanProgress>? progress = null, CancellationToken ct = default) =>
+        RunScanAsync("first", a, progress, ct);
 
-    public async Task<ScanSummary> NextScanAsync(ScanArgs a, CancellationToken ct = default) =>
-        await CallAsync<ScanSummary>("nextScan", [ToAgentArgs(a)], ScanTimeout, ct).ConfigureAwait(false) ?? new();
+    public Task<ScanSummary> NextScanAsync(ScanArgs a, IProgress<ScanProgress>? progress = null, CancellationToken ct = default) =>
+        RunScanAsync("next", a, progress, ct);
+
+    /// <summary>
+    /// Escaneo por partes: el agente trabaja unos milisegundos por llamada (scanStep) y devuelve el control
+    /// al juego, así no se congela con estructuras grandes ni vence el plazo. Agentes antiguos: de una vez.
+    /// </summary>
+    private async Task<ScanSummary> RunScanAsync(string kind, ScanArgs a, IProgress<ScanProgress>? progress, CancellationToken ct)
+    {
+        var args = ToAgentArgs(a);   // valida antes de tocar el juego (ScanValueException)
+        JsonElement begin;
+        try { begin = await CallAsync<JsonElement>("scanBegin", [kind, args], CallTimeout, ct).ConfigureAwait(false); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return await CallAsync<ScanSummary>(kind == "first" ? "firstScan" : "nextScan", [args], ScanTimeout, ct)
+                       .ConfigureAwait(false) ?? new();
+        }
+        if (begin.ValueKind == JsonValueKind.Object && begin.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.False)
+            return new ScanSummary { Error = begin.TryGetProperty("error", out var er) ? er.GetString() : "error" };
+
+        // Milisegundos de trabajo por llamada: RGSS va a 60 fps en un solo hilo (Ruby 1.8 es lento)
+        int stepMs = _cdp is not null ? 30 : Info.IsRgss ? 12 : 25;
+        try
+        {
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                var st = await CallAsync<ScanProgress>("scanStep", [stepMs], CallTimeout, ct).ConfigureAwait(false) ?? new();
+                progress?.Report(st);
+                if (st.Done) return st.Result ?? new ScanSummary { Error = st.Error };
+                if (_cdp is not null) await Task.Delay(10, ct).ConfigureAwait(false);   // un fotograma para el juego
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            try { await CallAsync<bool>("scanCancel").ConfigureAwait(false); } catch { }
+            throw;
+        }
+    }
 
     public Task ResetScanAsync() => CallAsync<bool>("resetScan");
+
+    /// <summary>Dónde se cambia o se comprueba una variable ("var") o interruptor ("sw"). Lee todos los mapas.</summary>
+    public async Task<VarUsage> VarUsageAsync(string kind, int id) =>
+        await CallAsync<VarUsage>("varUsage", [kind, id, 200], ScanTimeout, default).ConfigureAwait(false) ?? new();
 
     public async Task<ScanPage> ResultsAsync(int offset, int count) =>
         await CallAsync<ScanPage>("results", offset, count).ConfigureAwait(false) ?? new();
@@ -604,8 +677,24 @@ public sealed class GameSession : IAsyncDisposable
     public Task SetWatchPathsAsync(IEnumerable<GamePath> paths) =>
         CallAsync<bool>("watchPaths", new RawArg("[" + string.Join(",", paths.Select(p => GamePath.Normalize(p.Json))) + "]"));
 
-    public async Task<SnapshotInfo> SnapshotAsync(string slot) =>
-        await CallAsync<SnapshotInfo>("snapshot", [slot], ScanTimeout).ConfigureAwait(false) ?? new();
+    /// <summary>Foto A/B por partes (como el escaneo): el juego no se congela. Agentes antiguos: de una vez.</summary>
+    public async Task<SnapshotInfo> SnapshotAsync(string slot, IProgress<ScanProgress>? progress = null, CancellationToken ct = default)
+    {
+        try { await CallAsync<JsonElement>("snapBegin", [slot], CallTimeout, ct).ConfigureAwait(false); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return await CallAsync<SnapshotInfo>("snapshot", [slot], ScanTimeout, ct).ConfigureAwait(false) ?? new();
+        }
+        int stepMs = _cdp is not null ? 30 : Info.IsRgss ? 12 : 25;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            var st = await CallAsync<ScanProgress>("scanStep", [stepMs], CallTimeout, ct).ConfigureAwait(false) ?? new();
+            progress?.Report(st);
+            if (st.Done) return st.Snap ?? new SnapshotInfo();
+            if (_cdp is not null) await Task.Delay(10, ct).ConfigureAwait(false);
+        }
+    }
 
     public async Task<DiffResult> DiffAsync(int limit = 5000) =>
         await CallAsync<DiffResult>("diff", [limit], ScanTimeout).ConfigureAwait(false) ?? new();

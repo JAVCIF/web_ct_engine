@@ -7,9 +7,11 @@ using WebCTEngine.Core.Cdp;
 namespace WebCTEngine.Core.RenPy;
 
 /// <summary>
-/// Cliente del puente de Ren'Py (webct_bridge.py): JSON por líneas sobre TCP local.
-/// Petición: {"id":1,"k":"clave","m":"metodo","a":[...],"timeout":30} · Respuesta: {"id":1,"ok":true,"r":...}
-/// Sin la clave correcta (BridgeKey) el puente no responde nada.
+/// Cliente de los puentes de Ren'Py (webct_bridge.py) y RGSS (webct_bridge.rb): JSON por líneas sobre TCP local.
+/// Petición: {"id":1,"m":"metodo","a":[...],"timeout":30} · Respuesta: {"id":1,"ok":true,"r":...}
+/// Autenticación por reto: "hello" devuelve un nonce y la conexión se autoriza con
+/// auth(HMAC-SHA256(clave, nonce + ":" + puerto)). La clave (BridgeKey) nunca viaja, y como la
+/// respuesta va ligada al puerto, otro programa que escuche en un puerto vecino no puede reutilizarla.
 /// </summary>
 public sealed class RenPyClient : IAsyncDisposable
 {
@@ -32,6 +34,19 @@ public sealed class RenPyClient : IAsyncDisposable
         _tcp.NoDelay = true;
         _stream = _tcp.GetStream();
         _recv = Task.Run(ReceiveLoop);
+
+        var h = await CallAsync("hello", "[]", timeout, ct).ConfigureAwait(false);
+        bool authed = h.ValueKind == JsonValueKind.Object && h.TryGetProperty("auth", out var a) && a.ValueKind == JsonValueKind.True;
+        if (!authed && h.ValueKind == JsonValueKind.Object && h.TryGetProperty("nonce", out var n) && n.GetString() is { Length: > 0 } nonce)
+            await CallAsync("auth", JsonSerializer.Serialize(new[] { Mac(nonce, port) }), timeout, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Respuesta al reto: HMAC-SHA256(clave, nonce:puerto) en hexadecimal.</summary>
+    public static string Mac(string nonce, int port)
+    {
+        var mac = System.Security.Cryptography.HMACSHA256.HashData(Encoding.ASCII.GetBytes(Launch.BridgeKey.Value),
+                                                                   Encoding.ASCII.GetBytes(nonce + ":" + port));
+        return Convert.ToHexString(mac).ToLowerInvariant();
     }
 
     /// <summary>Devuelve el "hello" del puente si hay uno escuchando en ese puerto.</summary>
@@ -55,7 +70,7 @@ public sealed class RenPyClient : IAsyncDisposable
         _pending[id] = tcs;
 
         int secs = Math.Max(1, (int)timeout.TotalSeconds);
-        string line = $"{{\"id\":{id},\"k\":\"{Launch.BridgeKey.Value}\",\"m\":{JsonSerializer.Serialize(method)},\"a\":{argsJson},\"timeout\":{secs}}}\n";
+        string line = $"{{\"id\":{id},\"m\":{JsonSerializer.Serialize(method)},\"a\":{argsJson},\"timeout\":{secs}}}\n";
         var bytes = Encoding.UTF8.GetBytes(line);
         await _sendLock.WaitAsync(ct).ConfigureAwait(false);
         try { await _stream.WriteAsync(bytes, ct).ConfigureAwait(false); }

@@ -225,6 +225,49 @@
     <sys:String x:Key="S.Scan.BadValue" xml:space="preserve">Value {0} is empty or invalid (decimals can use a comma or a dot: 12,5 or 12.5).</sys:String>
     <sys:String x:Key="S.Msg.ReconnectOther" xml:space="preserve">“{0}” took port {1}: it isn’t the previous game, so Web CT didn’t reconnect or apply the table of “{2}”.</sys:String>
     <sys:String x:Key="S.Msg.ConfirmRemoveRows" xml:space="preserve">Remove {0} from the cheat table?</sys:String>
-    <sys:String x:Key="S.Msg.LaunchNow" xml:space="preserve">Launch “{0}” now with the connection?</sys:String>
+    <sys:String x:Key="S.Scan.Progress" xml:space="preserve">Scanning… {0:N0} values checked · {1:N0} match</sys:String>
+    <sys:String x:Key="S.Scan.ProgressNext" xml:space="preserve">Filtering… {0:N0} of {1:N0} · {2:N0} remain</sys:String>
+    <sys:String x:Key="S.Msg.RestoredDeferred" xml:space="preserve">Game.ini restored. WebCT_Scripts.dat will be deleted once you close the game (on XP/VX, F12 still uses it).</sys:String>
+    <sys:String x:Key="S.Send.Table" xml:space="preserve">Add to cheat table</sys:String>
+    <sys:String x:Key="S.Send.Monitor" xml:space="preserve">Watch in Monitor</sys:String>
+    <sys:String x:Key="S.Send.Compare" xml:space="preserve">Send to Compare</sys:String>
+    <sys:String x:Key="S.Msg.SentToMonitor" xml:space="preserve">Monitor is watching {0} new path(s).</sys:String>
+    <sys:String x:Key="S.Msg.SentToCompare" xml:space="preserve">Sent to Compare: {0}. Take snapshot A, do something in game, then take B.</sys:String>
+    <sys:String x:Key="S.Mon.OnlyWatched" xml:space="preserve">Watched only</sys:String>
+    <sys:String x:Key="S.Mon.WatchInfo" xml:space="preserve">+{0} watched paths</sys:String>
+    <sys:String x:Key="S.Mon.ClearWatch" xml:space="preserve">Stop watching</sys:String>
+    <sys:String x:Key="S.Cmp.OnlySent" xml:space="preserve">Sent only</sys:String>
+    <sys:String x:Key="S.Cmp.SentInfo" xml:space="preserve">Sent: {0}</sys:String>
+    <sys:String x:Key="S.Cmp.ClearSent" xml:space="preserve">Clear sent</sys:String>
+    <sys:String x:Key="S.Cmp.SentDone" xml:space="preserve">Changed between A and B: {0} of {1} sent paths.</sys:String>
+    <sys:String x:Key="S.Col.Meaning" xml:space="preserve">Meaning</sys:String>
+    <sys:String x:Key="S.Names.MeaningTip" xml:space="preserve">Type what the variable does: it’s saved for this game and in the .wcte. Italic: automatic translation or glossary.</sys:String>
+    <sys:String x:Key="S.Names.Translate" xml:space="preserve">Translate names</sys:String>
+    <sys:String x:Key="S.Names.Usage" xml:space="preserve">Where it’s used</sys:String>
+    <sys:String x:Key="S.Names.UsagePick" xml:space="preserve">Select a variable or switch to see which events change or check it, with the surrounding dialogue.</sys:String>
+    <sys:String x:Key="S.Names.UsageRmOnly" xml:space="preserve">Available for RPG Maker (MV/MZ and XP/VX/VX Ace) with the game connected.</sys:String>
+    <sys:String x:Key="S.Names.UsageLoading" xml:space="preserve">Searching common events, troops and maps…</sys:String>
+    <sys:String x:Key="S.Names.UsageNone" xml:space="preserve">Not used by any event ({0} maps checked). It may be used by a plugin or script.</sys:String>
+    <sys:String x:Key="S.Names.UsageCount" xml:space="preserve">Uses: {0} ({1} maps checked).</sys:String>
+    <sys:String x:Key="S.Names.Line" xml:space="preserve">line {0}</sys:String>
+    <sys:String x:Key="S.Names.NothingToTranslate" xml:space="preserve">No variables loaded to translate.</sys:String>
+    <sys:String x:Key="S.Names.EnableFirst" xml:space="preserve">Online translation is off.&#10;&#10;Go to Settings to choose Google or DeepL?</sys:String>
+    <sys:String x:Key="S.Names.NeedKey" xml:space="preserve">Enter your DeepL API key in Settings.</sys:String>
+    <sys:String x:Key="S.Names.AllCached" xml:space="preserve">All names in this list are already translated.</sys:String>
+    <sys:String x:Key="S.Names.Confirm" xml:space="preserve">Web CT will send {0} variable names to {1} to translate them.&#10;&#10;Only the names are sent (no values or game data), and translations are saved so they aren’t sent again.&#10;&#10;Continue?</sys:String>
+    <sys:String x:Key="S.Names.Translating" xml:space="preserve">Translating {0} names with {1}…</sys:String>
+    <sys:String x:Key="S.Names.Translated" xml:space="preserve">Translated with {1}: {0} names.</sys:String>
+    <sys:String x:Key="S.Names.TranslateFail" xml:space="preserve">Couldn’t translate with {0}: {1}</sys:String>
+    <sys:String x:Key="S.Set.Translator" xml:space="preserve">Variable name translation (optional)</sys:String>
+    <sys:String x:Key="S.Set.TrOff" xml:space="preserve">Off</sys:String>
+    <sys:String x:Key="S.Set.TrGoogle" xml:space="preserve">Google (no key)</sys:String>
+    <sys:String x:Key="S.Set.TrDeepL" xml:space="preserve">DeepL (API key)</sys:String>
+    <sys:String x:Key="S.Set.DeepLKey" xml:space="preserve">DeepL key</sys:String>
+    <sys:String x:Key="S.Set.TrHint" xml:space="preserve">Only used when you press “Translate names” in Variables, and it always asks first. Only variable and switch names are sent, never values or game data. Google needs no key but isn’t an official service and may stop working; DeepL needs an API key (free keys end in “:fx”). Without this, Web CT uses an offline glossary.</sys:String>
+    <sys:String x:Key="S.Set.AutoRestore" xml:space="preserve">Restore games automatically</sys:String>
+    <sys:String x:Key="S.Set.AutoRestoreHint" xml:space="preserve">NW.js (RPG Maker MV/MZ, Tyrano…): package.json goes back to its original state as soon as the game opens the port. Ren'Py and RPG Maker XP/VX/VX Ace: the bridge is removed when the game closes. So if you later open the game without Web CT, no port is left open. Launching it from Web CT prepares it again.</sys:String>
+    <sys:String x:Key="S.Cmp.Progress" xml:space="preserve">Taking snapshot… {0:N0} values</sys:String>
+    <sys:String x:Key="S.Msg.LaunchNow" xml:space="preserve">Launch “{0}” now with the connection?&#10;&#10;{1}&#10;Engine: {2}</sys:String>
+    <sys:String x:Key="S.Msg.WcteUnknownExe" xml:space="preserve">The table points to this program, which isn’t recognized as a supported game:&#10;&#10;{0}&#10;&#10;If you don’t know what it is, don’t add it: the table will still open, with no game attached.&#10;&#10;Add it to the games list?</sys:String>
     <sys:String x:Key="S.Vars.Refresh" xml:space="preserve">Refresh</sys:String>
 </ResourceDictionary>

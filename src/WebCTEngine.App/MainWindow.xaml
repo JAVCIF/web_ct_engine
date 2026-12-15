@@ -200,7 +200,7 @@
                             <TextBlock x:Name="ScanStatus" Style="{StaticResource Hint}" Margin="8,0,0,0" />
                         </DockPanel>
 
-                        <DataGrid x:Name="ResultsGrid" IsReadOnly="True" MouseDoubleClick="ResultsGrid_DoubleClick">
+                        <DataGrid x:Name="ResultsGrid" IsReadOnly="True" MouseDoubleClick="ResultsGrid_DoubleClick" ContextMenuOpening="SendGrid_ContextMenuOpening">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Binding="{Binding Label}" Width="2*">
                                     <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Desc}" /></DataGridTextColumn.Header>
@@ -286,14 +286,43 @@
                             <TextBlock Text="{DynamicResource S.Vars.Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <TextBox x:Name="VarFilter" Width="240" TextChanged="VarFilter_TextChanged" Margin="0,0,12,0" />
                             <CheckBox x:Name="VarNonZero" Content="{DynamicResource S.Vars.NonZero}" VerticalAlignment="Center" Click="VarNonZero_Click" Margin="0,0,12,0" />
-                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddVars_Click" />
+                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddVars_Click" Margin="0,0,8,0" />
+                            <Button x:Name="BtnTranslateNames" Content="{DynamicResource S.Names.Translate}" Click="BtnTranslateNames_Click" />
                         </StackPanel>
                         <TextBlock x:Name="VarsEmpty" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" />
-                        <DataGrid x:Name="VarsGrid" BeginningEdit="Grid_BeginningEdit" CellEditEnding="Grid_CellEditEnding">
+                        <Expander x:Name="UsageExpander" DockPanel.Dock="Bottom" Margin="0,8,0,0" IsExpanded="True" Header="{DynamicResource S.Names.Usage}">
+                            <DockPanel Height="190">
+                                <TextBlock x:Name="UsageInfo" DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,4,0,4" TextWrapping="Wrap" />
+                                <ListBox x:Name="UsageList" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,2,0,4">
+                                                <TextBlock TextWrapping="Wrap"><Run Text="{Binding Where, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding LineText, Mode=OneWay}" /><Run Text="  →  " /><Run Text="{Binding What, Mode=OneWay}" /></TextBlock>
+                                                <TextBlock Text="{Binding TextJoined}" TextWrapping="Wrap" Opacity="0.75" Margin="16,2,0,0" FontStyle="Italic" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Expander>
+                        <DataGrid x:Name="VarsGrid" BeginningEdit="Grid_BeginningEdit" CellEditEnding="Grid_CellEditEnding" MouseDoubleClick="VarsGrid_DoubleClick" ContextMenuOpening="SendGrid_ContextMenuOpening" SelectionChanged="VarsGrid_SelectionChanged">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="ID" Binding="{Binding Id}" IsReadOnly="True" Width="70" />
                                 <DataGridTextColumn Binding="{Binding Name}" IsReadOnly="True" Width="2*">
                                     <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Name}" /></DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn x:Name="VarMeaningColumn" Binding="{Binding Meaning, UpdateSourceTrigger=LostFocus}" Width="2*">
+                                    <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Meaning}" ToolTip="{DynamicResource S.Names.MeaningTip}" /></DataGridTextColumn.Header>
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding MeaningIsAuto}" Value="True">
+                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                    <Setter Property="Opacity" Value="0.7" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
                                 <DataGridTextColumn Binding="{Binding Value}" Width="*">
                                     <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Value}" /></DataGridTextColumn.Header>
@@ -382,7 +411,10 @@
                             <TextBlock Text="{DynamicResource S.Vars.Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <TextBox x:Name="LogFilter" Width="220" TextChanged="LogFilter_Changed" Margin="0,0,12,0" />
                             <Button Content="{DynamicResource S.Mon.Clear}" Click="BtnClearLog_Click" />
-                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddLog_Click" />
+                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddLog_Click" Margin="0,0,16,0" />
+                            <CheckBox x:Name="OnlyWatched" Content="{DynamicResource S.Mon.OnlyWatched}" VerticalAlignment="Center" Click="LogFilter_Changed" Margin="0,0,8,0" />
+                            <TextBlock x:Name="WatchInfo" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.75" />
+                            <Button x:Name="BtnClearWatch" Content="{DynamicResource S.Mon.ClearWatch}" Click="BtnClearWatch_Click" Visibility="Collapsed" />
                         </StackPanel>
                         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{DynamicResource S.Mon.Hint}" />
                         <DataGrid x:Name="LogGrid" IsReadOnly="True">
@@ -420,12 +452,16 @@
                             <Button Style="{StaticResource Primary}" Content="{DynamicResource S.Cmp.SnapB}" Click="BtnSnapB_Click" />
                             <TextBlock Text="{DynamicResource S.Vars.Filter}" VerticalAlignment="Center" Margin="8,0,8,0" />
                             <TextBox x:Name="CmpFilter" Width="220" TextChanged="CmpFilter_Changed" Margin="0,0,12,0" />
-                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddCmp_Click" />
+                            <Button Content="{DynamicResource S.Scan.AddToTable}" Click="BtnAddCmp_Click" Margin="0,0,16,0" />
+                            <CheckBox x:Name="CmpOnlySent" Content="{DynamicResource S.Cmp.OnlySent}" VerticalAlignment="Center" Click="CmpOnlySent_Click" Margin="0,0,8,0" />
+                            <TextBlock x:Name="CmpSentInfo" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.75" />
+                            <Button x:Name="BtnCmpClearSent" Content="{DynamicResource S.Cmp.ClearSent}" Click="BtnCmpClearSent_Click" Visibility="Collapsed" />
                         </StackPanel>
                         <TextBlock x:Name="CmpStatus" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{DynamicResource S.Cmp.Hint}" />
                         <DataGrid x:Name="CmpGrid" IsReadOnly="True" MouseDoubleClick="CmpGrid_DoubleClick">
                             <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding Mark}" Width="36" />
                                 <DataGridTextColumn Binding="{Binding Label}" Width="2*">
                                     <DataGridTextColumn.Header><TextBlock Text="{DynamicResource S.Col.Desc}" /></DataGridTextColumn.Header>
                                 </DataGridTextColumn>
@@ -502,6 +538,21 @@
                                     <TextBox x:Name="RefreshMs" Width="120" LostFocus="Settings_LostFocus" />
                                 </StackPanel>
                             </StackPanel>
+
+                            <CheckBox x:Name="AutoRestoreBox" Content="{DynamicResource S.Set.AutoRestore}" Click="AutoRestoreBox_Click" Margin="0,24,0,0" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{DynamicResource S.Set.AutoRestoreHint}" />
+
+                            <TextBlock Text="{DynamicResource S.Set.Translator}" FontWeight="SemiBold" Margin="0,24,0,6" />
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox x:Name="TranslatorBox" Width="220" SelectionChanged="TranslatorBox_SelectionChanged">
+                                    <ComboBoxItem Content="{DynamicResource S.Set.TrOff}" Tag="" />
+                                    <ComboBoxItem Content="{DynamicResource S.Set.TrGoogle}" Tag="google" />
+                                    <ComboBoxItem Content="{DynamicResource S.Set.TrDeepL}" Tag="deepl" />
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource S.Set.DeepLKey}" VerticalAlignment="Center" Margin="16,0,8,0" />
+                                <TextBox x:Name="DeepLKeyBox" Width="280" LostFocus="Settings_LostFocus" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{DynamicResource S.Set.TrHint}" />
 
                             <TextBlock Text="{DynamicResource S.Set.Wcte}" FontWeight="SemiBold" Margin="0,24,0,6" />
                             <TextBlock Style="{StaticResource Hint}" Text="{DynamicResource S.Set.WcteHint}" />

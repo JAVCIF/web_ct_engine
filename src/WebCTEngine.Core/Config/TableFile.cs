@@ -20,6 +20,8 @@ public sealed class TableFile
     public DateTime Saved { get; set; } = DateTime.Now;
     public TableGameInfo Game { get; set; } = new();
     public List<CheatEntry> Entries { get; set; } = [];
+    /// <summary>Nombres puestos por el usuario a variables/interruptores ("var:25" → "HP de Yuu").</summary>
+    public Dictionary<string, string>? Names { get; set; }
 
     [JsonIgnore] public int ScriptCount => Entries.Count(e => e.IsScript);
     [JsonIgnore] public int InvalidSkipped { get; private set; }
@@ -37,7 +39,7 @@ public sealed class TableFile
         // Al guardar no se conserva lo "activado": al abrir, todo arranca apagado (como Cheat Engine)
         var copy = Entries.Select(Clone).ToList();
         foreach (var e in copy) { e.Active = false; e.Frozen = false; }
-        var file = new TableFile { Game = Game, Entries = copy, Saved = Saved };
+        var file = new TableFile { Game = Game, Entries = copy, Saved = Saved, Names = Names is { Count: > 0 } ? Names : null };
         File.WriteAllText(path, JsonSerializer.Serialize(file, Opt));
     }
 
@@ -102,6 +104,15 @@ public sealed class TableFile
         Game.Name = (Game.Name ?? "").Length > 200 ? Game.Name![..200] : Game.Name ?? "";
         Game.ExePath ??= "";
         Game.Kind ??= "";
+        // Nombres: solo "var:N" / "sw:N" con textos cortos
+        var names = new Dictionary<string, string>();
+        foreach (var (k, v) in Names ?? [])
+        {
+            if (names.Count >= 10000 || v is null || !System.Text.RegularExpressions.Regex.IsMatch(k ?? "", @"^(var|sw):\d{1,6}$")) continue;
+            var t = v.Trim();
+            if (t.Length > 0) names[k!] = t.Length > 120 ? t[..120] : t;
+        }
+        Names = names;
     }
 
     private static void BreakCycles(List<CheatEntry> list)

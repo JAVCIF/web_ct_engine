@@ -43,25 +43,63 @@ public static class GameLauncher
     /// porque algunas versiones de NW.js no encuentran el juego si reciben argumentos.
     /// Electron / juegos sin package.json: el puerto va como argumento.
     /// </summary>
+    /// <summary>
+    /// Restaurar solo: NW.js vuelve a su package.json en cuanto el juego abre el puerto (el proceso
+    /// ya leyó los argumentos), y Ren'Py/RGSS quitan el puente cuando el juego se cierra.
+    /// Así el puerto no queda abierto si luego abres el juego sin Web CT.
+    /// </summary>
+    public static bool AutoRestore { get; set; } = true;
+
+    /// <summary>¿Está libre el puerto? (nadie escucha en 127.0.0.1)</summary>
+    public static bool PortFree(int port)
+    {
+        try
+        {
+            var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+            l.Start();
+            l.Stop();
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Si el juego está cerrado, deshace lo que Web CT le agregó. true si había algo que deshacer.</summary>
+    public static bool RestoreIfIdle(string exePath)
+    {
+        try { return File.Exists(exePath) && !RgssBridge.IsRunning(exePath) && RestoreOriginal(exePath); }
+        catch { return false; }
+    }
+
     public static async Task<int> LaunchAsync(string exePath, bool useLocaleEmulator, string? leProcPath,
                                               int port = 9222, TimeSpan? wait = null, CancellationToken ct = default)
     {
         string dir = Path.GetDirectoryName(Path.GetFullPath(exePath))!;
 
-        if (await ProbeAnyAsync(port, ct).ConfigureAwait(false) is not null)
-            throw new PortBusyException(port);
+        // Puerto ocupado (otro juego abierto): se usa el siguiente libre, así puede haber varios juegos a la vez
+        if (await ProbeAnyAsync(port, ct).ConfigureAwait(false) is not null || !PortFree(port))
+        {
+            int first = port;
+            port = -1;
+            for (int p = first + 1; p < first + 20; p++)
+                if (PortFree(p) && await ProbeAnyAsync(p, ct).ConfigureAwait(false) is null) { port = p; break; }
+            if (port < 0) throw new PortBusyException(first);
+        }
 
         var det = GameDetector.Detect(exePath);
         var kind = det.Kind;
         if (kind == GameKind.Html) return await LaunchHtmlAsync(exePath, port, wait, ct).ConfigureAwait(false);
 
         var gameArgs = new List<string>();
+        bool patchedPackage = false;
         if (kind == GameKind.RenPy)
             RenPyBridge.Install(dir, port);
         else if (det.IsRgss)
             RgssBridge.Install(exePath, port);
         else if (!IsElectron(dir) && PackageJsonCompat.FindPackageJson(dir) is not null)
+        {
             PackageJsonCompat.EnsurePort(dir, port);
+            patchedPackage = true;
+        }
         else
             gameArgs.Add($"--remote-debugging-port={port}");
 
@@ -91,7 +129,10 @@ public static class GameLauncher
             }
             throw new TimeoutException(kind == GameKind.RenPy ? "no-renpy-bridge" : "no-rgss-bridge");
         }
-        return await WaitCdpAsync(port, wait ?? TimeSpan.FromSeconds(40), ct).ConfigureAwait(false);
+        int ready = await WaitCdpAsync(port, wait ?? TimeSpan.FromSeconds(40), ct).ConfigureAwait(false);
+        // El proceso ya abrió el puerto: package.json puede volver a su estado original
+        if (patchedPackage && AutoRestore) { try { PackageJsonCompat.Restore(dir); } catch { } }
+        return ready;
     }
 
     private static async Task<int> WaitCdpAsync(int port, TimeSpan wait, CancellationToken ct)

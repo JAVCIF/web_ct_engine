@@ -136,12 +136,39 @@ public sealed class VarRowVm : EditableRow
     public required int Id { get; init; }
     public required string Name { get; init; }
     public required string Kind { get; init; }
-    public string Label => Kind switch
+
+    private string _meaning = "";
+    private bool _auto = true;
+    /// <summary>Lo que significa: el nombre del usuario, o (en cursiva) traducción/glosa automática.</summary>
+    public string Meaning
     {
-        "var" => $"Variable {Id}: {Name}",
-        "sw" => $"Switch {Id}: {Name}",
-        _ => $"{Kind}.{Name}"
-    };
+        get => _meaning;
+        set { if (Set(ref _meaning, value ?? "")) MeaningEdited?.Invoke(this); }
+    }
+    public bool MeaningIsAuto { get => _auto; set => Set(ref _auto, value); }
+    public event Action<VarRowVm>? MeaningEdited;
+
+    /// <summary>Actualiza el significado sin disparar la edición del usuario.</summary>
+    public void SetMeaning(string text, bool auto)
+    {
+        _meaning = text;
+        Raise(nameof(Meaning));
+        MeaningIsAuto = auto;
+    }
+
+    public string Label
+    {
+        get
+        {
+            string extra = string.IsNullOrWhiteSpace(Meaning) ? "" : $" ({Meaning})";
+            return Kind switch
+            {
+                "var" => $"Variable {Id}: {Name}{extra}",
+                "sw" => $"Switch {Id}: {Name}{extra}",
+                _ => $"{Kind}.{Name}"
+            };
+        }
+    }
 }
 
 public sealed class LogRow : Notify
@@ -238,4 +265,6 @@ public sealed class DiffRowVm
     public required string PathText { get; init; }
     public required string A { get; init; }
     public required string B { get; init; }
+    /// <summary>"≠" si cambió entre A y B, "=" si no (solo en «Solo las enviadas»).</summary>
+    public string Mark { get; init; } = "";
 }

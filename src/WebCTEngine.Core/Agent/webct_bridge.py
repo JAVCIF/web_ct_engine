@@ -5,7 +5,11 @@
 # agente de JavaScript: escáner, congelado, variables, monitor, comparar y consola.
 from __future__ import print_function
 
+import binascii
+import hashlib
+import hmac
 import json
+import os
 import re
 import socket
 import sys
@@ -28,7 +32,7 @@ except NameError:
 
 import renpy
 
-VERSION = "1.3.0"
+VERSION = "1.5.0"   # misma versión que Web CT
 MAX_DEPTH = 6
 MAX_LEAVES = 1500000
 EPS = 1e-6
@@ -43,6 +47,7 @@ S = {
     "locks": {}, "scan": None, "log": [], "seq": 0, "watch": False, "snaps": {},
     "lang": "es", "poll": None, "extra": {}, "tick": 0, "port": 0, "key": None,
     "instance": "%x%x" % (int(time.time() * 1000), id(object())),   # identifica este proceso del juego
+    "job": None,
 }
 
 
@@ -157,9 +162,10 @@ def store_roots():
     return out
 
 
-def walk(roots, on_leaf, max_depth=MAX_DEPTH, limit=MAX_LEAVES):
+def walk_gen(roots, on_leaf, state, max_depth=MAX_DEPTH, limit=MAX_LEAVES):
+    """Recorrido reanudable: cede el control cada ~64 objetos (escaneo por partes).
+    state: {"count": n, "truncated": bool}."""
     seen = set()
-    count = [0]
     stack = []
     for r in roots:
         try:
@@ -169,11 +175,14 @@ def walk(roots, on_leaf, max_depth=MAX_DEPTH, limit=MAX_LEAVES):
         if is_leaf(v):
             if v is not None:
                 on_leaf(r, v)
-                count[0] += 1
+                state["count"] += 1
         elif is_user_object(v) or r == ["persistent"]:
             stack.append((v, r, 0))
-    truncated = False
+    n = 0
     while stack:
+        n += 1
+        if n % 64 == 0:
+            yield None
         obj, path, depth = stack.pop()
         if id(obj) in seen:
             continue
@@ -188,14 +197,20 @@ def walk(roots, on_leaf, max_depth=MAX_DEPTH, limit=MAX_LEAVES):
                 continue
             if is_leaf(v):
                 on_leaf(p, v)
-                count[0] += 1
-                if count[0] >= limit:
-                    truncated = True
+                state["count"] += 1
+                if state["count"] >= limit:
+                    state["truncated"] = True
                     stack = []
                     break
             elif depth + 1 < max_depth and is_user_object(v):
                 stack.append((v, p, depth + 1))
-    return {"count": count[0], "truncated": truncated}
+
+
+def walk(roots, on_leaf, max_depth=MAX_DEPTH, limit=MAX_LEAVES):
+    state = {"count": 0, "truncated": False}
+    for _ in walk_gen(roots, on_leaf, state, max_depth, limit):
+        pass
+    return state
 
 
 # ---------------------------------------------------------------- escáner
@@ -275,6 +290,94 @@ def m_firstScan(a):
     S["scan"] = {"type": t, "items": items}
     return {"count": len(items), "scanned": res["count"], "truncated": res["truncated"],
             "ms": int((time.time() - t0) * 1000)}
+
+
+# ---- Escaneo por partes: scanBegin("first"|"next", args) y luego scanStep(ms) hasta done.
+def m_scanBegin(kind, a):
+    t0 = time.time()
+    if kind == "next":
+        if not S["scan"]:
+            S["job"] = None
+            return {"ok": False, "error": "noscan"}
+        S["job"] = {"kind": "next", "a": a, "i": 0, "out": [], "t0": t0}
+        return {"ok": True}
+    items = []
+    t, mode = a.get("type"), a.get("mode")
+
+    def on_leaf(p, v):
+        if match(mode, t, v, v, a.get("value"), a.get("value2"), a):
+            items.append([p, v])
+
+    state = {"count": 0, "truncated": False}
+    S["job"] = {"kind": "first", "a": a, "items": items, "state": state, "t0": t0,
+                "gen": walk_gen(store_roots(), on_leaf, state)}
+    return {"ok": True}
+
+
+def m_scanStep(ms=25):
+    j = S.get("job")
+    if not j:
+        return {"done": True, "error": "nojob"}
+    deadline = time.time() + max(5, min(ms or 25, 200)) / 1000.0
+    a = j["a"]
+    if j["kind"] == "snap":
+        st = j["state"]
+        for _ in j["gen"]:
+            if time.time() > deadline:
+                return {"done": False, "scanned": len(j["map"]), "found": len(j["map"])}
+        S["snaps"][j["slot"]] = j["map"]
+        S["job"] = None
+        return {"done": True, "scanned": len(j["map"]), "found": len(j["map"]),
+                "snap": {"count": len(j["map"]), "truncated": st["truncated"]}}
+    if j["kind"] == "first":
+        st = j["state"]
+        for _ in j["gen"]:
+            if time.time() > deadline:
+                return {"done": False, "scanned": st["count"], "found": len(j["items"])}
+        S["scan"] = {"type": a.get("type"), "items": j["items"]}
+        S["job"] = None
+        return {"done": True, "scanned": st["count"], "found": len(j["items"]),
+                "result": {"count": len(j["items"]), "scanned": st["count"], "truncated": st["truncated"],
+                           "ms": int((time.time() - j["t0"]) * 1000)}}
+    sc = S["scan"]
+    items = sc["items"]
+    while j["i"] < len(items):
+        if j["i"] % 256 == 0 and time.time() > deadline:
+            return {"done": False, "scanned": j["i"], "total": len(items), "found": len(j["out"])}
+        it = items[j["i"]]
+        j["i"] += 1
+        v = read_leaf(it[0])
+        if match(a.get("mode"), sc["type"], v, it[1], a.get("value"), a.get("value2"), a):
+            if len(it) > 2:
+                it[2] = it[1]
+            else:
+                it.append(it[1])
+            it[1] = v
+            j["out"].append(it)
+    sc["items"] = j["out"]
+    S["job"] = None
+    return {"done": True, "scanned": len(items), "total": len(items), "found": len(j["out"]),
+            "result": {"count": len(j["out"]), "ms": int((time.time() - j["t0"]) * 1000)}}
+
+
+def m_scanCancel():
+    S["job"] = None
+    return True
+
+
+def m_snapBegin(slot):
+    """Foto A/B por partes (se avanza con scanStep)."""
+    m = {}
+
+    def on_leaf(p, v):
+        if isinstance(v, STRING_TYPES) and len(v) > 200:
+            return
+        m[pkey(p)] = (p, v)
+
+    state = {"count": 0, "truncated": False}
+    S["job"] = {"kind": "snap", "slot": "B" if slot == "B" else "A", "map": m, "state": state,
+                "gen": walk_gen(store_roots(), on_leaf, state), "a": {}, "t0": time.time()}
+    return {"ok": True}
 
 
 def m_nextScan(a):
@@ -588,7 +691,8 @@ def m_setLang(l):
 
 METHODS = {
     "info": m_info, "firstScan": m_firstScan, "nextScan": m_nextScan, "resetScan": m_resetScan,
-    "results": m_results, "read": m_read, "readRaw": m_readRaw, "write": m_write, "lock": m_lock, "unlock": m_unlock,
+    "results": m_results, "read": m_read, "readRaw": m_readRaw,
+    "scanBegin": m_scanBegin, "scanStep": m_scanStep, "scanCancel": m_scanCancel, "snapBegin": m_snapBegin, "write": m_write, "lock": m_lock, "unlock": m_unlock,
     "unlockAll": m_unlockAll, "vars": m_vars, "watch": m_watch, "watchPaths": m_watchPaths,
     "logSince": m_logSince, "clearLog": m_clearLog, "snapshot": m_snapshot, "diff": m_diff,
     "eval": m_eval, "setLang": m_setLang,
@@ -618,11 +722,14 @@ def tick():
             job["result"] = {"ok": False, "e": u"%s: %s" % (type(e).__name__, e)}
         job["event"].set()
     apply_locks()
-    if S["watch"] and S["tick"] % 5 == 0:
+    # Sondeo adaptativo: si una pasada tarda, la siguiente se espacia (máx. ~4 % del tiempo)
+    if S["watch"] and S["tick"] % 5 == 0 and time.time() >= S.get("poll_next", 0):
+        t0 = time.time()
         try:
             poll_monitor()
         except Exception:
             pass
+        S["poll_next"] = time.time() + min(2.0, (time.time() - t0) * 25)
 
 
 def statement_callback(*_args):
@@ -632,16 +739,18 @@ def statement_callback(*_args):
 
 # ---------------------------------------------------------------- red (hilos aparte)
 
-def authorized(req):
-    key = S["key"]
-    if not key:
-        return True
-    got = req.get("k")
-    if not isinstance(got, STRING_TYPES) or len(got) != len(key):
+def expected_mac(nonce):
+    """HMAC-SHA256(clave, nonce:puerto): la clave nunca viaja y la respuesta solo vale para este puerto."""
+    msg = ("%s:%d" % (nonce, S["port"])).encode("ascii")
+    return hmac.new(S["key"].encode("ascii"), msg, hashlib.sha256).hexdigest()
+
+
+def same(a, b):
+    if len(a) != len(b):
         return False
     diff = 0
-    for a, b in zip(got, key):
-        diff |= ord(a) ^ ord(b)
+    for x, y in zip(a, b):
+        diff |= ord(x) ^ ord(y)
     return diff == 0
 
 
@@ -651,6 +760,9 @@ def handle_client(conn):
     except Exception:
         pass
     f = conn.makefile("rb")
+    # Cada conexión empieza sin autorizar: solo hello (con un reto) y auth
+    nonce = binascii.hexlify(os.urandom(16)).decode("ascii")
+    authed = not S["key"]
     try:
         while True:
             line = f.readline()
@@ -661,11 +773,18 @@ def handle_client(conn):
             except Exception:
                 continue
             rid = req.get("id")
-            if not authorized(req):
-                continue   # sin la clave de Web CT: no se responde nada
-            if req.get("m") == "hello":
+            m = req.get("m")
+            if m == "auth":
+                got = (req.get("a") or [""])[0]
+                authed = isinstance(got, STRING_TYPES) and bool(S["key"]) and same(str(got), expected_mac(nonce))
+                resp = {"id": rid, "ok": authed, "r": authed} if authed else {"id": rid, "ok": False, "e": "auth"}
+            elif m == "hello" and not authed:
+                resp = {"id": rid, "ok": True, "r": {"engine": "renpy", "auth": False, "nonce": nonce}}
+            elif not authed:
+                continue   # sin autenticar: no se responde nada más
+            elif m == "hello":
                 resp = {"id": rid, "ok": True, "r": {"engine": "renpy", "version": VERSION, "title": title(),
-                                                     "dir": renpy.config.basedir}}
+                                                     "dir": renpy.config.basedir, "auth": True}}
             else:
                 job = {"m": req.get("m"), "a": req.get("a") or [], "event": threading.Event(),
                        "lock": threading.Lock(), "state": "pending"}

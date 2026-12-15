@@ -3,7 +3,7 @@
 // Todas las funciones públicas devuelven valores serializables a JSON.
 (function () {
 "use strict";
-var VERSION = "1.2.2";
+var VERSION = "1.5.0";   // misma versión que Web CT (si cambia, se reinyecta)
 var W = window;
 if (W.__wct && W.__wct.version === VERSION) { return; }
 // Versión anterior inyectada: soltar sus congelados y detener sus temporizadores
@@ -239,23 +239,31 @@ function readLeaf(path) {
 	return v;
 }
 
-function walk(rootList, onLeaf) {
-	var seen = typeof WeakSet !== "undefined" ? new WeakSet() : null;
-	var stack = [], count = 0, truncated = false;
+// Recorrido reanudable: procesa objetos hasta el plazo (deadline) y puede seguir en otra llamada.
+// Así el escáner trabaja por partes y el juego no se congela con estructuras grandes.
+function Walker(rootList, onLeaf) {
+	this.seen = typeof WeakSet !== "undefined" ? new WeakSet() : null;
+	this.stack = []; this.count = 0; this.truncated = false; this.onLeaf = onLeaf;
+	var self = this;
 	rootList.forEach(function (r) {
 		var v = resolve(r);
-		if (v !== null && typeof v === "object") { stack.push({ o: v, p: r, d: 0 }); }
-		else if (v !== undefined && v !== null) { onLeaf(r, v); count++; }
+		if (v !== null && typeof v === "object") { self.stack.push({ o: v, p: r, d: 0 }); }
+		else if (v !== undefined && v !== null) { onLeaf(r, v); self.count++; }
 	});
+}
+// true = terminado
+Walker.prototype.run = function (deadline) {
+	var stack = this.stack, seen = this.seen, onLeaf = this.onLeaf, n = 0;
 	while (stack.length) {
+		if ((++n & 31) === 0 && Date.now() > deadline) { return false; }
 		var it = stack.pop(), o = it.o;
 		if (seen) { if (seen.has(o)) { continue; } seen.add(o); }
 		if (it.d > 0 && skipObj(o)) { continue; }
 		var keys, isArr = Array.isArray(o);
 		if (isArr) {
-			var n = Math.max(o.length, rmVirtualLength(it.p));
-			keys = new Array(n);
-			for (var i = 0; i < n; i++) { keys[i] = i; }
+			var len = Math.max(o.length, rmVirtualLength(it.p));
+			keys = new Array(len);
+			for (var i = 0; i < len; i++) { keys[i] = i; }
 		} else {
 			try { keys = Object.keys(o); } catch (e) { continue; }
 		}
@@ -267,19 +275,25 @@ function walk(rootList, onLeaf) {
 			var p = it.p.concat([k]);
 			if (v === null || v === undefined) {
 				var d = rmDefault(p);
-				if (d !== undefined) { onLeaf(p, d); count++; }
+				if (d !== undefined) { onLeaf(p, d); this.count++; }
 				continue;
 			}
 			var t = typeof v;
 			if (t === "object") {
 				if (it.d + 1 < MAX_DEPTH) { stack.push({ o: v, p: p, d: it.d + 1 }); }
 			} else if (t === "number" || t === "string" || t === "boolean") {
-				onLeaf(p, v); count++;
-				if (count >= MAX_LEAVES) { truncated = true; stack.length = 0; break; }
+				onLeaf(p, v); this.count++;
+				if (this.count >= MAX_LEAVES) { this.truncated = true; stack.length = 0; break; }
 			}
 		}
 	}
-	return { count: count, truncated: truncated };
+	return true;
+};
+
+function walk(rootList, onLeaf) {
+	var w = new Walker(rootList, onLeaf);
+	w.run(Infinity);
+	return { count: w.count, truncated: w.truncated };
 }
 
 // Hojas (valores simples) bajo una ruta, aplanando objetos y arreglos
@@ -356,6 +370,62 @@ A.firstScan = function (args) {
 	});
 	scan = { type: args.type, items: items };
 	return { count: items.length, truncated: res.truncated, scanned: res.count, ms: Date.now() - t0 };
+};
+
+// ---- Escaneo por partes: scanBegin("first"|"next", args) y luego scanStep(ms) hasta done.
+// Cada paso trabaja unos milisegundos y devuelve el control al juego.
+var job = null;
+A.scanBegin = function (kind, args) {
+	var x = args.value, y = args.value2, t0 = Date.now();
+	if (kind === "next") {
+		if (!scan) { job = null; return { ok: false, error: "noscan" }; }
+		job = { kind: "next", args: args, i: 0, out: [], t0: t0 };
+	} else {
+		var items = [];
+		job = { kind: "first", args: args, items: items, t0: t0,
+		        w: new Walker(roots(args.scope), function (p, v) {
+		            if (match(args.mode, args.type, v, v, x, y, args)) { items.push({ p: p, o: v }); }
+		        }) };
+	}
+	return { ok: true };
+};
+A.scanStep = function (ms) {
+	if (!job) { return { done: true, error: "nojob" }; }
+	var deadline = Date.now() + Math.max(5, Math.min(ms || 25, 200)), j = job, a = j.args;
+	if (j.kind === "snap") {
+		if (!j.w.run(deadline)) { return { done: false, scanned: j.n.c, found: j.n.c }; }
+		snaps[j.slot] = j.map;
+		job = null;
+		return { done: true, scanned: j.n.c, found: j.n.c, snap: { count: j.n.c, truncated: j.w.truncated } };
+	}
+	if (j.kind === "first") {
+		if (!j.w.run(deadline)) { return { done: false, scanned: j.w.count, found: j.items.length }; }
+		scan = { type: a.type, items: j.items };
+		job = null;
+		return { done: true, scanned: j.w.count, found: j.items.length,
+		         result: { count: j.items.length, truncated: j.w.truncated, scanned: j.w.count, ms: Date.now() - j.t0 } };
+	}
+	var items = scan.items;
+	while (j.i < items.length) {
+		if ((j.i & 255) === 0 && Date.now() > deadline) { return { done: false, scanned: j.i, total: items.length, found: j.out.length }; }
+		var it = items[j.i++], v = readLeaf(it.p);
+		if (match(a.mode, scan.type, v, it.o, a.value, a.value2, a)) { it.b = it.o; it.o = v; j.out.push(it); }
+	}
+	scan.items = j.out;
+	job = null;
+	return { done: true, scanned: items.length, total: items.length, found: j.out.length,
+	         result: { count: j.out.length, ms: Date.now() - j.t0 } };
+};
+A.scanCancel = function () { job = null; return true; };
+// Foto A/B por partes (mismo scanStep)
+A.snapBegin = function (slot) {
+	var map = {}, n = { c: 0 };
+	job = { kind: "snap", slot: slot === "B" ? "B" : "A", map: map, n: n, t0: Date.now(),
+	        w: new Walker(roots("game"), function (p, v) {
+	            if (typeof v === "string" && v.length > 200) { return; }
+	            map[pkey(p)] = { p: p, v: v }; n.c++;
+	        }) };
+	return { ok: true };
 };
 
 A.nextScan = function (args) {
@@ -633,8 +703,14 @@ function pollTargets() {
 	});
 	return out;
 }
+// Sondeo adaptativo: si una pasada tarda, la siguiente se espacia (como mucho ~4 % del tiempo, máx. 2 s)
+var pollNext = 0;
 timers.push(setInterval(function () {
-	if (!watchOn) { return; }
+	if (!watchOn || Date.now() < pollNext) { return; }
+	var t0 = Date.now();
+	try { pollOnce(); } finally { pollNext = Date.now() + Math.min(2000, (Date.now() - t0) * 25); }
+}, 250));
+function pollOnce() {
 	var targets = pollTargets(), snap = {}, where = null;
 	Object.keys(targets).forEach(function (k) {
 		var p = targets[k], v;
@@ -648,7 +724,7 @@ timers.push(setInterval(function () {
 		}
 	});
 	pollSnap = snap;
-}, 250));
+}
 
 A.watch = function (on) { watchOn = !!on; if (on) { hookRM(); pollSnap = null; } return watchOn; };
 A.logSince = function (n) { return log.filter(function (e) { return e.n > n; }); };
@@ -778,6 +854,119 @@ A.dispose = function () { timers.forEach(clearInterval); timers = []; return tru
 A.setLang = function (l) { A.lang = l === "en" ? "en" : "es"; return A.lang; };
 
 // Punto único de entrada desde C#: devuelve siempre un string JSON
+
+/////////////////////////////////////////////////////////////////////////////
+// Dónde se usa una variable/interruptor (RPG Maker MV/MZ): eventos comunes, mapas y tropas,
+// con las líneas de diálogo de alrededor (que en un juego traducido ya están en tu idioma).
+/////////////////////////////////////////////////////////////////////////////
+var mapCache = {};
+function loadMap(id) {
+	if (id in mapCache) { return mapCache[id]; }
+	var m = null;
+	try {
+		var x = new XMLHttpRequest();
+		x.open("GET", "data/Map" + ("000" + id).slice(-3) + ".json", false);
+		x.overrideMimeType("application/json");
+		x.send();
+		if (x.status === 200 || x.status === 0) { m = JSON.parse(x.responseText); }
+	} catch (e) { m = null; }
+	mapCache[id] = m;
+	return m;
+}
+var OPS_SET = ["=", "+=", "-=", "×=", "÷=", "%="];
+var OPS_CMP = ["==", "≥", "≤", ">", "<", "≠"];
+function cleanText(t) {
+	return String(t).replace(/\\[A-Za-z]+\[[^\]]*\]/g, "").replace(/\\[{}.|!><^$]/g, "").trim();
+}
+// Diálogo cercano: hasta 2 líneas antes y 2 después (Mostrar texto y elecciones)
+function nearText(list, i) {
+	var before = [], after = [], j, c;
+	for (j = i - 1; j >= 0 && j >= i - 15 && before.length < 2; j--) {
+		c = list[j];
+		if (c.code === 401) { before.unshift(cleanText(c.parameters[0])); }
+		else if (c.code === 102) { before.unshift("[" + c.parameters[0].map(cleanText).join(" / ") + "]"); }
+	}
+	for (j = i + 1; j < list.length && j <= i + 15 && after.length < 2; j++) {
+		c = list[j];
+		if (c.code === 401) { after.push(cleanText(c.parameters[0])); }
+		else if (c.code === 102) { after.push("[" + c.parameters[0].map(cleanText).join(" / ") + "]"); }
+	}
+	return before.concat(after).filter(function (x) { return x.length > 0; });
+}
+function operand122(p) {
+	switch (p[3]) {
+		case 0: return String(p[4]);
+		case 1: return "V" + p[4];
+		case 2: return "rand(" + p[4] + "~" + p[5] + ")";
+		case 4: return "script: " + String(p[4]).substr(0, 40);
+		default: return "…";
+	}
+}
+function scanList(list, kind, id, where, out) {
+	if (!list) { return; }
+	var reV = new RegExp("\\$gameVariables\\.(value|setValue)\\(\\s*" + id + "\\s*[,)]");
+	var reS = new RegExp("\\$gameSwitches\\.(value|setValue)\\(\\s*" + id + "\\s*[,)]");
+	for (var i = 0; i < list.length; i++) {
+		var c = list[i], p = c.parameters || [], what = null;
+		if (kind === "var") {
+			if (c.code === 122 && id >= p[0] && id <= p[1]) { what = OPS_SET[p[2]] + " " + operand122(p); }
+			else if (c.code === 122 && p[3] === 1 && p[4] === id) { what = L("se lee para V", "read into V") + p[0]; }
+			else if (c.code === 111 && p[0] === 1 && p[1] === id) { what = L("si ", "if ") + "V" + id + " " + OPS_CMP[p[4]] + " " + (p[2] === 0 ? p[3] : "V" + p[3]); }
+			else if (c.code === 111 && p[0] === 1 && p[2] === 1 && p[3] === id) { what = L("se compara con V", "compared with V") + p[1]; }
+			else if ((c.code === 355 || c.code === 655) && reV.test(p[0])) { what = "script: " + String(p[0]).trim().substr(0, 60); }
+		} else {
+			if (c.code === 121 && id >= p[0] && id <= p[1]) { what = "= " + (p[2] === 0 ? "ON" : "OFF"); }
+			else if (c.code === 111 && p[0] === 0 && p[1] === id) { what = L("si ", "if ") + "S" + id + " " + (p[2] === 0 ? "ON" : "OFF"); }
+			else if ((c.code === 355 || c.code === 655) && reS.test(p[0])) { what = "script: " + String(p[0]).trim().substr(0, 60); }
+		}
+		if (what !== null) { out.push({ where: where, line: i + 1, what: what, text: nearText(list, i) }); }
+	}
+}
+function pageCond(cnd, kind, id, where, out) {
+	if (!cnd) { return; }
+	if (kind === "var" && cnd.variableValid && cnd.variableId === id) {
+		out.push({ where: where, line: 0, what: L("condición de página: V", "page condition: V") + id + " ≥ " + cnd.variableValue, text: [] });
+	}
+	if (kind === "sw" && ((cnd.switch1Valid && cnd.switch1Id === id) || (cnd.switch2Valid && cnd.switch2Id === id))) {
+		out.push({ where: where, line: 0, what: L("condición de página: S", "page condition: S") + id + " ON", text: [] });
+	}
+}
+A.varUsage = function (kind, id, limit) {
+	if (!isRM()) { return { supported: false, rows: [] }; }
+	limit = limit || 200;
+	var out = [];
+	(W.$dataCommonEvents || []).forEach(function (ce) {
+		if (!ce) { return; }
+		var where = L("EC ", "CE ") + ce.id + (ce.name ? " (" + ce.name + ")" : "");
+		if (kind === "sw" && ce.trigger > 0 && ce.switchId === id) {
+			out.push({ where: where, line: 0, what: L("activa el evento común (", "triggers the common event (") + (ce.trigger === 2 ? L("paralelo", "parallel") : L("automático", "autorun")) + ")", text: [] });
+		}
+		scanList(ce.list, kind, id, where, out);
+	});
+	(W.$dataTroops || []).forEach(function (t) {
+		if (!t) { return; }
+		(t.pages || []).forEach(function (pg, pi) {
+			scanList(pg.list, kind, id, L("Tropa ", "Troop ") + t.id + (t.name ? " (" + t.name + ")" : "") + " · " + L("pág. ", "page ") + (pi + 1), out);
+		});
+	});
+	var infos = W.$dataMapInfos || [], maps = 0;
+	for (var mi = 1; mi < infos.length && out.length < limit; mi++) {
+		if (!infos[mi]) { continue; }
+		var map = loadMap(mi);
+		if (!map || !map.events) { continue; }
+		maps++;
+		map.events.forEach(function (ev) {
+			if (!ev) { return; }
+			(ev.pages || []).forEach(function (pg, pi) {
+				var where = L("Mapa ", "Map ") + mi + " (" + (infos[mi].name || "") + ") · EV" + ev.id + (ev.name ? " " + ev.name : "") + " · " + L("pág. ", "page ") + (pi + 1);
+				pageCond(pg.conditions, kind, id, where, out);
+				scanList(pg.list, kind, id, where, out);
+			});
+		});
+	}
+	return { supported: true, total: out.length, rows: out.slice(0, limit), maps: maps };
+};
+
 A.call = function (method, args) {
 	var r = A[method].apply(A, args || []);
 	return JSON.stringify(r === undefined ? null : r);

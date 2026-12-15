@@ -414,38 +414,60 @@ module WebCT
     out
   end
 
-  def self.walk(roots, max_depth = MAX_DEPTH, limit = MAX_LEAVES)
-    seen = {}
-    count = 0
-    stack = []
-    roots.each do |r|
-      v = (resolve(r) rescue nil)
-      next if v.nil?
-      stack << [v, r, 0] if user_object?(v) || indexed?(v)
-    end
-    truncated = false
-    until stack.empty?
-      obj, path, depth = stack.pop
-      next if seen[obj.object_id]
-      seen[obj.object_id] = true
-      items = (children(obj) rescue [])
-      items.each do |k, v|
+  # Recorrido reanudable (Ruby 1.8 no tiene Fiber): run(deadline) procesa objetos hasta el plazo
+  # y puede seguir en otra llamada. Asi el escaner trabaja por partes y el juego no se congela.
+  class Walker
+    attr_reader :count, :truncated
+
+    def initialize(roots, max_depth, limit, &on_leaf)
+      @seen = {}
+      @count = 0
+      @truncated = false
+      @max_depth = max_depth
+      @limit = limit
+      @on_leaf = on_leaf
+      @stack = []
+      roots.each do |r|
+        v = (WebCT.resolve(r) rescue nil)
         next if v.nil?
-        p = path + [k]
-        if leaf?(v)
-          yield p, v
-          count += 1
-          if count >= limit
-            truncated = true
-            stack = []
-            break
-          end
-        elsif depth + 1 < max_depth && (user_object?(v) || indexed?(v))
-          stack << [v, p, depth + 1]
-        end
+        @stack << [v, r, 0] if WebCT.user_object?(v) || WebCT.indexed?(v)
       end
     end
-    { 'count' => count, 'truncated' => truncated }
+
+    # true = terminado
+    def run(deadline)
+      n = 0
+      until @stack.empty?
+        n += 1
+        return false if n % 32 == 0 && deadline && WebCT.now_ms > deadline
+        obj, path, depth = @stack.pop
+        next if @seen[obj.object_id]
+        @seen[obj.object_id] = true
+        items = (WebCT.children(obj) rescue [])
+        items.each do |k, v|
+          next if v.nil?
+          p = path + [k]
+          if WebCT.leaf?(v)
+            @on_leaf.call(p, v)
+            @count += 1
+            if @count >= @limit
+              @truncated = true
+              @stack = []
+              break
+            end
+          elsif depth + 1 < @max_depth && (WebCT.user_object?(v) || WebCT.indexed?(v))
+            @stack << [v, p, depth + 1]
+          end
+        end
+      end
+      true
+    end
+  end
+
+  def self.walk(roots, max_depth = MAX_DEPTH, limit = MAX_LEAVES, &blk)
+    w = Walker.new(roots, max_depth, limit, &blk)
+    w.run(nil)
+    { 'count' => w.count, 'truncated' => w.truncated }
   end
 
   # -------------------------------------------------------------- escaner
@@ -512,6 +534,84 @@ module WebCT
     res = walk(roots) { |p, v| items << [p, v] if match(mode, t, v, v, a['value'], a['value2'], a) }
     S['scan'] = { 'type' => t, 'items' => items }
     { 'count' => items.size, 'scanned' => res['count'], 'truncated' => res['truncated'], 'ms' => now_ms - t0 }
+  end
+
+  # ---- Escaneo por partes: scanBegin('first'|'next', args) y luego scanStep(ms) hasta done
+  def self.m_scanBegin(kind, a)
+    t0 = now_ms
+    if kind == 'next'
+      unless S['scan']
+        S['job'] = nil
+        return { 'ok' => false, 'error' => 'noscan' }
+      end
+      S['job'] = { 'kind' => 'next', 'a' => a, 'i' => 0, 'out' => [], 't0' => t0 }
+      return { 'ok' => true }
+    end
+    items = []
+    t = a['type']
+    mode = a['mode']
+    w = Walker.new(roots, MAX_DEPTH, MAX_LEAVES) { |p, v| items << [p, v] if match(mode, t, v, v, a['value'], a['value2'], a) }
+    S['job'] = { 'kind' => 'first', 'a' => a, 'items' => items, 'w' => w, 't0' => t0 }
+    { 'ok' => true }
+  end
+
+  def self.m_scanStep(ms = 12)
+    jb = S['job']
+    return { 'done' => true, 'error' => 'nojob' } unless jb
+    ms = [[(ms || 12).to_i, 5].max, 200].min
+    deadline = now_ms + ms
+    a = jb['a']
+    if jb['kind'] == 'snap'
+      w = jb['w']
+      return { 'done' => false, 'scanned' => jb['map'].size, 'found' => jb['map'].size } unless w.run(deadline)
+      S['snaps'][jb['slot']] = jb['map']
+      S['job'] = nil
+      return { 'done' => true, 'scanned' => jb['map'].size, 'found' => jb['map'].size,
+               'snap' => { 'count' => jb['map'].size, 'truncated' => w.truncated } }
+    end
+    if jb['kind'] == 'first'
+      w = jb['w']
+      return { 'done' => false, 'scanned' => w.count, 'found' => jb['items'].size } unless w.run(deadline)
+      S['scan'] = { 'type' => a['type'], 'items' => jb['items'] }
+      S['job'] = nil
+      return { 'done' => true, 'scanned' => w.count, 'found' => jb['items'].size,
+               'result' => { 'count' => jb['items'].size, 'scanned' => w.count, 'truncated' => w.truncated,
+                             'ms' => now_ms - jb['t0'] } }
+    end
+    sc = S['scan']
+    items = sc['items']
+    while jb['i'] < items.size
+      if jb['i'] % 256 == 0 && now_ms > deadline
+        return { 'done' => false, 'scanned' => jb['i'], 'total' => items.size, 'found' => jb['out'].size }
+      end
+      it = items[jb['i']]
+      jb['i'] += 1
+      v = read_leaf(it[0])
+      if match(a['mode'], sc['type'], v, it[1], a['value'], a['value2'], a)
+        it[2] = it[1]
+        it[1] = v
+        jb['out'] << it
+      end
+    end
+    sc['items'] = jb['out']
+    S['job'] = nil
+    { 'done' => true, 'scanned' => items.size, 'total' => items.size, 'found' => jb['out'].size,
+      'result' => { 'count' => jb['out'].size, 'ms' => now_ms - jb['t0'] } }
+  end
+
+  def self.m_scanCancel
+    S['job'] = nil
+    true
+  end
+
+  # Foto A/B por partes (se avanza con scanStep)
+  def self.m_snapBegin(slot)
+    m = {}
+    w = Walker.new(roots, MAX_DEPTH, MAX_LEAVES) do |p, v|
+      m[pkey(p)] = [p, v] unless v.is_a?(String) && v.size > 200
+    end
+    S['job'] = { 'kind' => 'snap', 'slot' => (slot == 'B' ? 'B' : 'A'), 'map' => m, 'w' => w, 'a' => {}, 't0' => now_ms }
+    { 'ok' => true }
   end
 
   def self.m_nextScan(a)
@@ -839,6 +939,135 @@ module WebCT
     { 'total' => total, 'rows' => rows }
   end
 
+  # -------------------------------------------------------------- donde se usa una variable / interruptor
+  # Eventos comunes, tropas y mapas (cargados con load_data: sirve aunque el juego este cifrado),
+  # con las lineas de dialogo de alrededor (en un juego traducido ya estan en tu idioma).
+
+  OPS_SET = ['=', '+=', '-=', '*=', '/=', '%='] unless const_defined?(:OPS_SET)
+  OPS_CMP = ['==', '>=', '<=', '>', '<', '!='] unless const_defined?(:OPS_CMP)
+
+  def self.data_ext
+    ['rxdata', 'rvdata', 'rvdata2'][rgss - 1]
+  end
+
+  def self.clean_text(t)
+    t.to_s.gsub(/\\[A-Za-z]+\[[^\]]*\]/, '').gsub(/\\[{}.|!><^$]/, '').strip
+  end
+
+  def self.cmd_text(c, first_line_code)
+    p = c.parameters
+    return clean_text(p[0]) if c.code == 401 || (c.code == first_line_code && p[0].is_a?(String))
+    return '[' + p[0].map { |x| clean_text(x) }.join(' / ') + ']' if c.code == 102 && p[0].is_a?(Array)
+    nil
+  end
+
+  def self.near_text(list, i)
+    first = rgss == 1 ? 101 : -1   # en XP la primera linea va en el 101
+    before = []
+    after = []
+    j = i - 1
+    while j >= 0 && j >= i - 15 && before.size < 2
+      tx = cmd_text(list[j], first)
+      before.unshift(tx) if tx
+      j -= 1
+    end
+    j = i + 1
+    while j < list.size && j <= i + 15 && after.size < 2
+      tx = cmd_text(list[j], first)
+      after << tx if tx
+      j += 1
+    end
+    (before + after).select { |x| !x.empty? }
+  end
+
+  def self.operand122(p)
+    case p[3]
+    when 0 then p[4].to_s
+    when 1 then 'V' + p[4].to_s
+    when 2 then "rand(#{p[4]}~#{p[5]})"
+    else '...'
+    end
+  end
+
+  def self.scan_list(list, kind, id, where, out)
+    return unless list.is_a?(Array)
+    rx = kind == 'var' ? /\$game_variables\[\s*#{id}\s*\]/ : /\$game_switches\[\s*#{id}\s*\]/
+    list.each_with_index do |c, i|
+      p = c.parameters || []
+      what = nil
+      if kind == 'var'
+        if c.code == 122 && id >= p[0] && id <= p[1]
+          what = (OPS_SET[p[2]] || '?') + ' ' + operand122(p)
+        elsif c.code == 122 && p[3] == 1 && p[4] == id
+          what = L('se lee para V', 'read into V') + p[0].to_s
+        elsif c.code == 111 && p[0] == 1 && p[1] == id
+          what = L('si ', 'if ') + "V#{id} " + (OPS_CMP[p[4]] || '?') + ' ' + (p[2] == 0 ? p[3].to_s : 'V' + p[3].to_s)
+        elsif c.code == 111 && p[0] == 1 && p[2] == 1 && p[3] == id
+          what = L('se compara con V', 'compared with V') + p[1].to_s
+        elsif (c.code == 355 || c.code == 655) && p[0].to_s =~ rx
+          what = 'script: ' + p[0].to_s.strip[0, 60]
+        end
+      else
+        if c.code == 121 && id >= p[0] && id <= p[1]
+          what = '= ' + (p[2] == 0 ? 'ON' : 'OFF')
+        elsif c.code == 111 && p[0] == 0 && p[1] == id
+          what = L('si ', 'if ') + "S#{id} " + (p[2] == 0 ? 'ON' : 'OFF')
+        elsif (c.code == 355 || c.code == 655) && p[0].to_s =~ rx
+          what = 'script: ' + p[0].to_s.strip[0, 60]
+        end
+      end
+      out << { 'where' => where, 'line' => i + 1, 'what' => what, 'text' => near_text(list, i) } if what
+    end
+  end
+
+  def self.page_cond(cnd, kind, id, where, out)
+    return unless cnd
+    if kind == 'var' && cnd.variable_valid && cnd.variable_id == id
+      out << { 'where' => where, 'line' => 0, 'text' => [],
+               'what' => L('condici\u00f3n de p\u00e1gina: V', 'page condition: V') + "#{id} >= #{cnd.variable_value}" }
+    end
+    if kind == 'sw' && ((cnd.switch1_valid && cnd.switch1_id == id) || (cnd.switch2_valid && cnd.switch2_id == id))
+      out << { 'where' => where, 'line' => 0, 'text' => [],
+               'what' => L('condici\u00f3n de p\u00e1gina: S', 'page condition: S') + "#{id} ON" }
+    end
+  end
+
+  def self.m_varUsage(kind, id, limit = 200)
+    out = []
+    (($data_common_events || []).compact).each do |ce|
+      where = L('EC ', 'CE ') + ce.id.to_s + (ce.name.to_s.empty? ? '' : " (#{ce.name})")
+      if kind == 'sw' && ce.trigger.to_i > 0 && ce.switch_id == id
+        out << { 'where' => where, 'line' => 0, 'text' => [],
+                 'what' => L('activa el evento com\u00fan', 'triggers the common event') }
+      end
+      scan_list(ce.list, kind, id, where, out)
+    end
+    (($data_troops || []).compact).each do |tr|
+      (tr.pages || []).each_with_index do |pg, pi|
+        scan_list(pg.list, kind, id, L('Tropa ', 'Troop ') + "#{tr.id} (#{tr.name}) " + t(' \u00b7 ') + L('p\u00e1g. ', 'page ') + (pi + 1).to_s, out)
+      end
+    end
+    infos = (load_data("Data/MapInfos.#{data_ext}") rescue {})
+    S['maps'] ||= {}
+    maps = 0
+    infos.keys.sort.each do |mid|
+      break if out.size >= limit
+      map = S['maps'].key?(mid) ? S['maps'][mid] : (S['maps'][mid] = (load_data(sprintf("Data/Map%03d.#{data_ext}", mid)) rescue nil))
+      next unless map && map.events
+      maps += 1
+      map.events.keys.sort.each do |eid|
+        ev = map.events[eid]
+        (ev.pages || []).each_with_index do |pg, pi|
+          where = L('Mapa ', 'Map ') + "#{mid} (#{infos[mid].name})" + t(' \u00b7 ') + "EV#{eid} #{ev.name}" + t(' \u00b7 ') +
+                  L('p\u00e1g. ', 'page ') + (pi + 1).to_s
+          page_cond(pg.condition, kind, id, where, out)
+          scan_list(pg.list, kind, id, where, out)
+        end
+      end
+    end
+    { 'supported' => true, 'total' => out.size, 'rows' => out[0, limit], 'maps' => maps }
+  end
+
   # -------------------------------------------------------------- grupo (panel "Grupo")
 
   def self.members
@@ -963,33 +1192,128 @@ module WebCT
     S['lang'] = l == 'en' ? 'en' : 'es'
   end
 
-  METHODS = %w(info firstScan nextScan resetScan results read readRaw write lock unlock unlockAll vars watch
+  METHODS = %w(info firstScan nextScan scanBegin scanStep scanCancel snapBegin resetScan results read readRaw write lock unlock unlockAll vars watch
                watchPaths logSince clearLog snapshot diff eval setLang rmParty rmSetGold rmSetItem
-               rmSetActor) unless const_defined?(:METHODS)
+               rmSetActor varUsage) unless const_defined?(:METHODS)
 
-  # Solo responde a quien trae la clave de Web CT (comparacion en tiempo constante)
-  def self.authorized?(req)
-    key = S['key'].to_s
-    got = req['k'].to_s
-    return false if key.empty? || got.size != key.size
+  # -------------------------------------------------------------- autenticacion por reto
+  # hello devuelve un nonce; la conexion se autoriza con auth(HMAC-SHA256(clave, nonce:puerto)).
+  # La clave nunca viaja. RGSS no trae Digest/OpenSSL: SHA-256 en Ruby puro (Ruby 1.8 / 1.9).
+
+  SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ] unless const_defined?(:SHA_K)
+  M32 = 0xffffffff unless const_defined?(:M32)
+
+  def self.rotr(x, n)
+    ((x >> n) | (x << (32 - n))) & M32
+  end
+
+  # bytes: arreglo de enteros 0..255 -> arreglo de 32 bytes
+  def self.sha256_bytes(bytes)
+    msg = bytes.dup
+    bitlen = msg.size * 8
+    msg << 0x80
+    msg << 0 while msg.size % 64 != 56
+    7.downto(0) { |i| msg << ((bitlen >> (8 * i)) & 0xff) }
+    h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+    w = Array.new(64, 0)
+    off = 0
+    while off < msg.size
+      t = 0
+      while t < 16
+        b = off + t * 4
+        w[t] = (msg[b] << 24) | (msg[b + 1] << 16) | (msg[b + 2] << 8) | msg[b + 3]
+        t += 1
+      end
+      while t < 64
+        s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >> 3)
+        s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >> 10)
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) & M32
+        t += 1
+      end
+      a, b2, c, d, e, f, g, hh = h
+      t = 0
+      while t < 64
+        s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)
+        ch = (e & f) ^ ((~e & M32) & g)
+        t1 = (hh + s1 + ch + SHA_K[t] + w[t]) & M32
+        s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)
+        maj = (a & b2) ^ (a & c) ^ (b2 & c)
+        t2 = (s0 + maj) & M32
+        hh = g
+        g = f
+        f = e
+        e = (d + t1) & M32
+        d = c
+        c = b2
+        b2 = a
+        a = (t1 + t2) & M32
+        t += 1
+      end
+      h = [(h[0] + a) & M32, (h[1] + b2) & M32, (h[2] + c) & M32, (h[3] + d) & M32,
+           (h[4] + e) & M32, (h[5] + f) & M32, (h[6] + g) & M32, (h[7] + hh) & M32]
+      off += 64
+    end
+    h.pack('N8').unpack('C*')
+  end
+
+  def self.hmac_sha256_hex(key, msg)
+    k = key.unpack('C*')
+    k = sha256_bytes(k) if k.size > 64
+    k += [0] * (64 - k.size)
+    ipad = k.map { |x| x ^ 0x36 }
+    opad = k.map { |x| x ^ 0x5c }
+    inner = sha256_bytes(ipad + msg.unpack('C*'))
+    sha256_bytes(opad + inner).pack('C*').unpack('H*')[0]
+  end
+
+  def self.new_nonce
+    s = ''
+    16.times { s << sprintf('%02x', rand(256)) }
+    s
+  end
+
+  def self.same?(a, b)
+    a = a.to_s
+    b = b.to_s
+    return false if a.size != b.size
     diff = 0
     i = 0
-    while i < key.size
-      diff |= key[i, 1].unpack('C')[0] ^ got[i, 1].unpack('C')[0]
+    while i < a.size
+      diff |= a[i, 1].unpack('C')[0] ^ b[i, 1].unpack('C')[0]
       i += 1
     end
     diff == 0
   end
 
-  def self.handle(line)
+  def self.handle(line, cl = nil)
     req = parse_json(line)
     return nil unless req.is_a?(Hash)
-    return nil unless authorized?(req)
+    cl ||= {}
+    cl['nonce'] ||= new_nonce
     id = req['id']
     m = req['m'].to_s
+    key = S['key'].to_s
+    if m == 'auth'
+      got = (req['a'] || [])[0].to_s
+      cl['auth'] = !key.empty? && same?(got, hmac_sha256_hex(key, "#{cl['nonce']}:#{S['port']}"))
+      return cl['auth'] ? { 'id' => id, 'ok' => true, 'r' => true } : { 'id' => id, 'ok' => false, 'e' => 'auth' }
+    end
+    unless cl['auth']
+      # sin autenticar: solo el saludo con el reto; lo demas no recibe respuesta
+      return m == 'hello' ? { 'id' => id, 'ok' => true, 'r' => { 'engine' => 'rgss', 'auth' => false, 'nonce' => cl['nonce'] } } : nil
+    end
     if m == 'hello'
-      return { 'id' => id, 'ok' => true, 'r' => { 'engine' => 'rgss', 'version' => '1.2.0', 'title' => title,
-                                                   'dir' => t(S['dir']), 'rgss' => rgss } }
+      return { 'id' => id, 'ok' => true, 'r' => { 'engine' => 'rgss', 'version' => '1.5.0', 'title' => title,
+                                                   'dir' => t(S['dir']), 'rgss' => rgss, 'auth' => true } }
     end
     return { 'id' => id, 'ok' => false, 'e' => 'unknown method ' + m } unless METHODS.include?(m)
     begin
@@ -1136,7 +1460,7 @@ module WebCT
         line = cl['in'][0, i]
         cl['in'] = cl['in'][i + 1, cl['in'].size] || ''
         jobs += 1
-        resp = handle(line)
+        resp = handle(line, cl)
         cl['out'] << (j(resp) + "\n") if resp
       end
       cl['out'] = impl.write(cl['sock'], cl['out']) unless cl['out'].empty?
@@ -1205,11 +1529,14 @@ module WebCT
     install_hooks unless S['hooked']
     pump
     apply_locks unless S['locks'].empty?
-    if S['watch'] && S['frame'] % 20 == 0
+    # Sondeo adaptativo: si una pasada tarda, la siguiente se espacia (max. ~4 % del tiempo)
+    if S['watch'] && S['frame'] % 20 == 0 && now_ms >= (S['poll_next'] || 0)
+      t0 = now_ms
       begin
         poll_monitor
       rescue Exception
       end
+      S['poll_next'] = now_ms + [2000, (now_ms - t0) * 25].min
     end
   rescue Exception
   end

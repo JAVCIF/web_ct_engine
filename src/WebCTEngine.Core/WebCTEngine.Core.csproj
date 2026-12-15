@@ -5,12 +5,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <RootNamespace>WebCTEngine.Core</RootNamespace>
-    <Version>1.4.2</Version>
+    <Version>1.5.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Agent\wct-agent.js" LogicalName="wct-agent.js" />
     <EmbeddedResource Include="Agent\webct_bridge.py" LogicalName="webct_bridge.py" />
     <EmbeddedResource Include="Agent\zz_webct_bridge.rpy" LogicalName="zz_webct_bridge.rpy" />
     <EmbeddedResource Include="Agent\webct_bridge.rb" LogicalName="webct_bridge.rb" />
+    <EmbeddedResource Include="Names\ja-glossary.json" LogicalName="ja-glossary.json" />
   </ItemGroup>
 </Project>

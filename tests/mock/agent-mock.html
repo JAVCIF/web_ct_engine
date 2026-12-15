@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Agent mock</title></head><body><script>
+// Simulado mínimo de RPG Maker MZ para tests/AgentSmoke (datos, congelados, escaneo, monitor, dónde se usa)
+window.DataManager = {}; window.Scene_Boot = function () {};
+window.Utils = { RPGMAKER_NAME: "MZ", RPGMAKER_VERSION: "1.9.0" };
+window.Game_Interpreter = function () {}; Game_Interpreter.prototype.executeCommand = function () {};
+window.Game_Variables = function () { this._data = []; };
+Game_Variables.prototype.setValue = function (i, v) { this._data[i] = v; };
+Game_Variables.prototype.value = function (i) { return this._data[i] || 0; };
+window.Game_Switches = function () { this._data = []; };
+Game_Switches.prototype.setValue = function (i, v) { this._data[i] = v; };
+window.$gameVariables = new Game_Variables();
+window.$gameSwitches = new Game_Switches();
+window.$dataSystem = { variables: ["", "Oro extra"], switches: ["", "Intro"], gameTitle: "Agent mock" };
+window.$dataCommonEvents = [null, { id: 6, name: "Bajar HP", trigger: 2, switchId: 3, list: [
+	{ code: 401, parameters: ["\\C[2]Mia\\C[0]: Feeling tired..."] },
+	{ code: 122, parameters: [79, 79, 0, 0, 3] },
+	{ code: 401, parameters: ["You can only act 3 times."] }] }];
+window.$dataTroops = [];
+window.$dataMapInfos = [null, { id: 1, name: "Town" }];
+// Datos para las pruebas
+window.g = { gold: 616, rate: 1.5, flag: true, name: "x", arr: [5, 6], big: [] };
+Object.defineProperty(window.g, "fixed", { value: 5, writable: true, configurable: false, enumerable: true });
+for (let i = 0; i < 3000; i++) { const o = {}; for (let k = 0; k < 60; k++) o["k" + k] = (i * 7 + k) % 1000; g.big.push(o); }
+window.ticks = 0; setInterval(() => ticks++, 16);
+</script></body></html>
