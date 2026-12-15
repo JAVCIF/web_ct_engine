@@ -809,16 +809,42 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Lee del juego los valores de las filas de la tabla.</summary>
-    private async Task RefreshTableValuesAsync()
+    private readonly Dictionary<string, DateTime> _refreezeAt = new();
+
+    /// <summary>
+    /// Lee del juego los valores de las filas de la tabla. La casilla es lo que el usuario quiere:
+    /// si el juego «reclama» una variable congelada (reinicio, volver al título, F5, objeto nuevo…),
+    /// la fila sigue marcada y Web CT la vuelve a congelar con su valor, en vez de desmarcarla.
+    /// </summary>
+    private async Task RefreshTableValuesAsync(bool updateValues = true)
     {
         if (_s is not { IsConnected: true } s || _editing) return;
         var rows = ValueRows.ToList();
+        if (!updateValues) rows = rows.Where(r => r.Entry.Frozen).ToList();
         if (rows.Count == 0) return;
         try
         {
             var rr = await s.ReadAsync(rows.Select(r => r.Path).ToList());
+            var retry = new List<CheatRow>();
             for (int i = 0; i < rows.Count && i < rr.Count; i++)
-                rows[i].Update(rr[i].Exists ? Loc.Fmt(rr[i].Value) : "?", rr[i].Locked);
+            {
+                var row = rows[i];
+                bool locked = rr[i].Locked;
+                if (row.Entry.Frozen && !locked)
+                {
+                    retry.Add(row);
+                    locked = true;   // se mantiene marcada mientras se vuelve a congelar
+                }
+                if (updateValues) row.Update(rr[i].Exists ? Loc.Fmt(rr[i].Value) : "?", locked);
+            }
+            var now = DateTime.UtcNow;
+            foreach (var row in retry)
+            {
+                // Como mucho un intento por segundo por fila (si la ruta aún no existe, falla y se reintenta)
+                if (_refreezeAt.TryGetValue(row.Entry.Id, out var at) && now < at) continue;
+                _refreezeAt[row.Entry.Id] = now.AddSeconds(1);
+                try { await s.FreezeAsync(row.Path, row.Entry.FrozenValue); } catch { }
+            }
         }
         catch { /* el temporizador lo vuelve a intentar */ }
     }
@@ -1887,6 +1913,12 @@ public partial class MainWindow : Window
                 if (sameLayout)
                     for (int i = 0; i < rows.Count; i++) _vars[i].Update(Loc.Fmt(rows[i].Value), rows[i].Locked);
                 else await ReloadVarsAsync();
+            }
+
+            if (page != PageTable && _tick % 2 == 0 && _cheats.Any(r => r.IsValue && r.Entry.Frozen))
+            {
+                // En otras pestañas también se vigilan los congelados de la tabla (sin redibujar valores)
+                await RefreshTableValuesAsync(updateValues: false);
             }
 
             if (WatchOn.IsChecked == true)
